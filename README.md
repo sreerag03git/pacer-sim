@@ -1,31 +1,26 @@
 # PACER-Sim
 
-A standards-grounded, minute-by-minute simulation of one overloaded LV
-distribution transformer serving ~200 homes, and the deterministic **PACER**
-controller (Phase-Aware Coordinated Energisation & Recovery) that staggers and
-softens the post-outage restart. The engine compares three controller modes on
-identical scenarios:
+A minute-by-minute **simulation** of one overloaded low-voltage (LV) distribution
+transformer serving ~200 homes, and the deterministic **PACER** controller
+(Phase-Aware Coordinated Energisation & Recovery) that staggers the post-outage
+restart so the shared street fuse does not blow again. It compares three
+controller modes on identical, seeded scenarios:
 
-- **Baseline** — every stabiliser waits a fixed 3 minutes, then restarts in lockstep.
-- **PACER only** — the seven-rule PACER Core inside every device (local sensing, no network).
-- **PACER + Beacon** — PACER Core plus an optional per-transformer Beacon that
-  broadcasts rate-limited, fuse- and thermal-aware per-phase guidance.
+- **Baseline** — every device waits a fixed 3 minutes, then restarts in lockstep.
+- **PACER only** — the seven-rule PACER Core runs locally inside each device, no network.
+- **PACER + Beacon** — PACER Core plus an optional per-transformer Beacon broadcasting
+  rate-limited, thermal- and phase-aware guidance.
 
-The physics engine (`engine/`) is **pure Python + numpy with zero Streamlit
-imports**. It runs from the command line and is covered by a golden-regression
-test. A Streamlit UI (`app.py`, `theme/`) wraps the engine in a full project
-showcase with a **neumorphic, minimalist** design that flips cleanly between
-light and dark, plus hand-built theme-aware SVG diagrams.
+**This is a simulation and a project showcase, not a hardware-validated product.**
+Every number is what the modelled physics produces for a given scenario; see
+[Honest limitations](#honest-limitations) for what that does and does not mean.
 
-The **Simulator** is the centrepiece: one scenario run head-to-head across the
-three modes and dissected through nine views — **Overview, Structure,
-Environment, Sensing, Detection, Assimilation, Economics, Ledger, Provenance** —
-with scenario presets, a sensitivity sweep, a per-session run ledger, and full
-reproducibility provenance. Five showcase sections surround it: **Overview**,
-**Problem & solution** (the surge mechanism, the three-layer architecture, the
-seven-rule control loop, feeder and hardware drawings), **Impact & case**
-(impact assessment, innovation/IP, challenge alignment), **Delivery** (user
-journey, roadmap, methodology), and **Team & about**.
+The physics engine (`engine/`) is **pure Python + numpy, with no Streamlit imports**,
+runs from the command line, and is covered by a byte-identical golden-regression test.
+A Streamlit app (`app.py`, `theme/`) wraps it in an interactive showcase — the
+"Dribbble Modern" theme (Mona Sans, a single pink accent, light/dark) with hand-built
+theme-aware SVG technical drawings, an animated restart player, a scrubbable 3D
+transformer hot-spot, a fuse time-current curve, and a 2-D sensitivity heatmap.
 
 ---
 
@@ -33,160 +28,125 @@ journey, roadmap, methodology), and **Team & about**.
 
 ```bash
 pip install -r requirements.txt
-```
-
-Launch the full interactive UI:
-
-```bash
 streamlit run app.py
 ```
 
-Or run the engine headline comparison from the command line (no UI):
+The app opens instantly on a **precomputed** default headline (no wait on first load)
+and recomputes live when you change the scenario.
+
+Engine-only headline from the command line (no UI):
 
 ```bash
-# Headline comparison across the three modes (seed 7, 200 Monte Carlo runs):
-python -m engine.cli
-
-# Faster, or explore scenarios:
-python -m engine.cli --runs 50
+python -m engine.cli            # seed 7, 200 runs
+python -m engine.cli --runs 50  # fewer runs, quicker
 python -m engine.cli --heatwave heatwave --outage 180 --nameplate 160
 ```
 
-Reproduce the exact headline figures by passing the defaults (`--seed 7 --runs 200`).
-Same seed + same config → **byte-identical** results.
+The CLI runs the bare-`Config` **resistive** model — the reproducible golden baseline.
+The **app** default enables the richer four-wire + inrush + gG physics, so its headline
+differs from the CLI's. See [Two model configurations](#two-model-configurations).
 
 ### Tests
 
 ```bash
-python -m pytest tests          # or:  python tests/test_golden.py
+python -m pytest tests
 ```
 
-The suite asserts that (1) `engine/` imports no Streamlit, (2) seed 7 reproduces
-the committed golden fixture `tests/golden_seed7.json` exactly, and (3) re-runs
-are byte-identical. To intentionally re-baseline the fixture after an engine
-change: `python -m tests._make_golden`.
+Asserts that (1) `engine/` imports no Streamlit, (2) seed 7 reproduces the committed
+golden fixture `tests/golden_seed7.json` byte-for-byte, and (3) re-runs are
+byte-identical. To re-baseline after an *intended* engine change:
+`python -m tests._make_golden`.
 
 ---
 
-## Deploy (Streamlit Community Cloud)
+## Headline result — the app's default scenario
 
-The app is self-contained — no secrets, databases or external services — so it
-deploys straight from this repository:
+Default: 200 homes, 160 kVA transformer, per-phase fuse at rated current ("tight
+fuse"), 120-min outage, 42 °C peak-summer evening, with **four-wire load flow +
+motor inrush + IEC 60269 gG fuse** enabled (the app default). 120 Monte Carlo runs,
+seed 7:
 
-1. Sign in at [share.streamlit.io](https://share.streamlit.io) with the GitHub
-   account that owns this repo.
-2. **Create app → Deploy a public app from GitHub**, then select:
-   - Repository: this repo
-   - Branch: `main`
-   - Main file path: `app.py`
-3. (Optional) Advanced settings → Python 3.11 or 3.12.
-4. Deploy. The first launch installs `requirements.txt` and boots the app.
+| Mode | Blow-outs | Rate | Peak × rating | Homes dark |
+|------|-----------|------|---------------|------------|
+| Baseline | 120 / 120 | 100.0% | 2.05 | 179 |
+| PACER only | 0 / 120 | 0.0% | 1.21 | 0 |
+| PACER + Beacon | 0 / 120 | 0.0% | 1.20 | 0 |
 
-Note: a full 200-trial Monte Carlo run is CPU-bound and can take a couple of
-minutes on a free single-vCPU host (the progress bar reflects real progress);
-lower "Trials per mode" in the sidebar for a quicker pass. The same app runs
-locally with `streamlit run app.py`, and in a container with any Python 3.10+
-base image (`pip install -r requirements.txt && streamlit run app.py`).
+**Read this honestly:**
 
----
-
-## Headline result (seed 7, 200 runs, default scenario)
-
-Default scenario: 200 homes, 160 kVA transformer, per-phase fuse at rated
-current ("tight fuse"), 120-min outage, 42 °C peak-summer evening.
-
-| Mode | Blow-outs | Rate | Homes dark | Peak × rating | Ageing (h) |
-|------|-----------|------|------------|---------------|------------|
-| Baseline | 200 / 200 | 100.0% | 189.0 | 2.04 | 10.6 |
-| PACER only | 16 / 200 | 8.0% | 6.2 | 1.23 | 13.0 |
-| PACER + Beacon | 12 / 200 | 6.0% | 4.7 | 1.29 | 12.5 |
-
-Baseline vs PACER: z = +18.5, p ≈ 4e-76. Baseline vs PACER+Beacon: z = +18.8,
-p ≈ 4e-79. PACER vs PACER+Beacon: z = +0.8, p = 0.43 (**not** significant).
-(Clopper–Pearson intervals and the pairwise two-proportion tests are printed by
-the CLI.)
+- **0% is for this scenario, not everywhere.** The in-app sensitivity heatmap (ambient
+  × fuse tightness) and the 1-D sweeps show the hot-night + very-tight-fuse corner
+  where even a staggered restart cannot save the fuse. PACER holds across most of the
+  operating envelope — not all of it.
+- **The Beacon shows no blow-out benefit over PACER alone** (both 0%, here and across a
+  temperature sweep). Its value is per-phase thermal telemetry and phase-rebalancing,
+  **not** fuse-saving. We do not claim otherwise.
+- These are **emergent** numbers. The gG curve melts fast at baseline's ~2× but
+  tolerates PACER's staggered ~1.2×, and the inrush impulse only deepens baseline's
+  margin — so the lockstep-vs-staggered gap widens under the richer physics. No constant
+  was tuned to produce this.
 
 ---
 
-## Integrity note — honest comparison to the published figures
+## Integrity note
 
-The published PACER figures are **200 / 25 / 1** at seed 7 (tight fuse): baseline
-blows in ~200/200 runs, PACER-only ~25, PACER+Beacon ≤1. These were used **only
-as a sanity check, never as a target to fit.** No constant was reverse-engineered,
-clamped or special-cased to land on them. Every physical quantity is a named,
-commented constant derived from standards or typical appliance ratings; the
-scenario defaults describe a realistically overloaded transformer.
+The published PACER deck figures are **200 / 25 / 1** at seed 7 (baseline blows
+~200/200 runs, PACER-only ~25, PACER+Beacon ≤1). These were used **only as a sanity
+check, never as a fit target.** No constant was reverse-engineered, clamped or
+special-cased to land on them; every physical quantity is a named, commented constant
+from a standard or a typical appliance rating.
 
-What the engine actually produces, and where it differs:
+What the engine actually produces, and where it diverges from the deck:
 
-- **Baseline — matches.** 200/200 blow-outs, ~189 homes dark (published ~197),
-  peak ≈ 2.0× rating ("roughly doubling"). The lockstep restart is a genuine,
-  reproducible collapse.
-- **PACER-only — same order, honestly a little *better*: 16/200 (8.0%) vs 25/200
-  (12.5%).** The impedance-normalised stress sensing (Rule 4) throttles the
-  heavy phase before the fuse melts, holding the restart plateau to ~1.23×, just
-  under the fuse. If anything our engine is *more* optimistic about PACER than the
-  deck; we report it rather than inflate it.
-- **PACER + Beacon — no statistically significant benefit over PACER-only in this
-  engine, and we do *not* reproduce the published "≤1".** At the default it is
-  12/200 vs 16/200 (p = 0.43); in a 46 °C heatwave it is 113/200 vs 114/200 — a
-  wash. Two honest reasons: (a) in cool conditions PACER's local throttling
-  already holds the plateau below the fuse, so the Beacon has little to add; (b)
-  in hot conditions the health-first Rule 7 overrides the Beacon's fuse guidance
-  exactly when blows occur — a genuine health-vs-fuse tension. An earlier build
-  *did* show the Beacon helping under heat, but that benefit turned out to rest on
-  an over-counting heat-dose bug (the floor grew by wall-clock since the first
-  32 °C crossing instead of by cumulative minutes above 32 °C); fixing it removed
-  the apparent advantage. We report the wash rather than tune the Beacon to hit
-  ≤1 — which is exactly why auditing and reporting honestly is the point.
+- **Baseline matches** — a genuine, reproducible 100% lockstep collapse at ~2× rating.
+- **PACER is at least as good as the deck, honestly reported.** In the richer app model
+  it reaches 0% at the default (better than the deck's ~25); in the simpler resistive
+  model it is around 8%. We report whatever the model gives rather than inflate or
+  deflate it.
+- **PACER + Beacon does not reproduce the "≤1" as a fuse-saver.** In this engine the
+  Beacon adds no statistically significant blow-out reduction over PACER-Core, at the
+  default or across a temperature sweep. An earlier build *did* show a Beacon benefit
+  under heat, but it rested on a heat-dose over-counting bug (the cooling floor grew by
+  wall-clock since the first 32 °C crossing instead of by cumulative minutes above
+  32 °C); fixing it removed the apparent advantage. We report the wash — auditing and
+  reporting honestly is the whole point.
 
-### It is physics, not a fitted point — temperature sensitivity
+### Two model configurations
 
-Holding everything else fixed and sweeping only the peak ambient temperature
-(80 runs/point) gives a smooth, physical curve — exactly what an un-rigged model
-should look like. PACER and PACER+Beacon track together within sampling noise;
-baseline is 100% throughout:
+The engine carries both a simpler and a richer electrical/fuse model, chosen by flags:
 
-| Peak °C | Baseline | PACER | PACER+Beacon |
-|--------:|---------:|------:|-------------:|
-| 38 | 100% | 0% | 0% |
-| 40 | 100% | 1% | 1% |
-| 42 (default) | 100% | 4% | 1% |
-| 43 | 100% | 12% | 12% |
-| 44 | 100% | 26% | 28% |
-| 45 | 100% | 46% | 50% |
-| 46 | 100% | 57% | 55% |
-
-At 80 runs/point these low rates carry wide confidence intervals (hence the 4%
-here vs 8% in the 200-run headline at 42 °C — the 200-run figure is the
-authoritative one). The published PACER figure (12.5%) lands near ~43 °C. We chose
-42 °C as the default because the deck states its figures hold "even in simulated
-42–45 °C heatwaves", so 42 °C is the faithful low end of that stated band — a
-scenario choice, documented up front, not a value picked to match an output.
+- **Resistive golden baseline** — bare `Config()`, and the CLI default: per-home
+  resistive series impedance, a constant-parameter fuse, no inrush. This is the
+  byte-identical regression baseline and the deck-comparison model.
+- **Four-wire default** — the app's default scenario: a full unbalanced four-wire load
+  flow, the IEC gG fuse calibration, and motor inrush, all **on**. This is what the app
+  shows; the bare-`Config` baseline deliberately stays resistive so the golden
+  regression is never disturbed by the app's defaults.
 
 ---
 
-## Standards and models
+## What is modelled
 
-- **Transformer thermal:** IEC 60076-7 top-oil + hot-spot difference equations at
-  1-min steps, with insulation ageing `V = 2^((θ_hs − 98)/6)`. Behind a swappable
-  `TransformerThermalModel` interface; a second conforming implementation
-  (IEEE C57.91) is provided and exercised by the tests to demonstrate the swap
-  (`engine/thermal.py`, `tests/test_engine.py`).
-- **Fuse:** per-phase first-order element-heating surrogate for the fuse's I²t
-  time-current curve — inverse-time, rides through brief surges, never melts at
-  rated, blows at 100% fuse-heat (`engine/fuse.py`).
-- **Electrical:** radial LV feeder with per-home series impedance; aggregate load
-  physically produces each home's voltage sag (what Rule 4 senses), plus
-  three-phase allocation and per-phase currents (`engine/grid.py`).
-- **Rooms:** two-node (air + mass) thermal model driven by a diurnal ambient, so
-  Rule 7's heat dose is real (`engine/thermal.py`).
-- **Appliances:** inverter AC, fixed-speed AC, inverter/battery charger, e-rickshaw
-  charger, water pump — each with its own rating, soft-start, back-off and floor,
-  at realistic penetrations (`engine/appliances.py`).
-- **Monte Carlo + statistics:** N randomised trials per scenario; Clopper–Pearson
-  intervals on the blow-out proportion and a pooled two-proportion z-test between
-  modes (`engine/stats.py`, `engine/montecarlo.py`).
+- **Electrical (four-wire, app default):** an iterated backward-forward (Kersting)
+  load-flow sweep on a radial LV feeder — complex **Z = R + jX**, a shared neutral
+  carrying −(I_A + I_B + I_C) with a neutral-point voltage shift, and voltage-dependent
+  loads P = P₀(V/V₀)^np. Reports source **neutral current** and NEMA **voltage-unbalance
+  factor (VUF)**. The simpler resistive model stays available (`use_reactance=False`).
+  (`engine/loadflow.py`, `engine/grid.py`)
+- **Fuse:** a first-order I²t element-heating model, calibrated by default (least
+  squares) to a **representative generic IEC 60269-1 gG** pre-arcing envelope — *not* a
+  specific manufacturer datasheet. Fixed-speed motors add locked-rotor **inrush** (k≈7×)
+  as an I²t impulse. (`engine/fuse.py`)
+- **Transformer thermal:** IEC 60076-7 top-oil + hot-spot equations at 1-min steps, with
+  insulation ageing `V = 2^((θ_hs − 98)/6)`. A second IEEE C57.91 implementation sits
+  behind the same interface and is exercised by the tests. (`engine/thermal.py`)
+- **Rooms & appliances:** a two-node (air + mass) room model on a diurnal ambient, so
+  Rule 7's heat dose is real; and five appliance classes (inverter/fixed AC, inverter &
+  e-rickshaw chargers, water pump) with ratings, soft-start, back-off and floors.
+  (`engine/thermal.py`, `engine/appliances.py`, `engine/devices.py`)
+- **Monte Carlo + statistics:** N randomised trials per mode, Clopper–Pearson intervals
+  on the blow-out proportion, and a pooled two-proportion z-test between modes.
+  (`engine/montecarlo.py`, `engine/stats.py`)
 
 ### The seven PACER rules (`engine/pacer_core.py`)
 
@@ -198,8 +158,35 @@ scenario choice, documented up front, not a value picked to match an output.
 6. **Stepped return** — small random additive upward steps, so there is no rebound peak.
 7. **Heat-dose floor (always wins)** — above 32 °C, start 55% and add 10 points / 5 min (20 for registered-vulnerable homes) up to 100%, keeping the randomised start.
 
-Safety rails under everything: minimum off-time 3 min; ≤ 6 starts/hour; no command
-can switch a load *on*; any fault falls back to pass-through.
+Safety rails under everything: minimum off-time 3 min; ≤ 6 starts/hour; no command can
+switch a load *on*; any fault falls back to pass-through.
+
+---
+
+## Honest limitations
+
+- It is a **simulation**, not hardware-validated: no field data, and no bench test of a
+  real fuse, Module or Beacon.
+- The fuse is a **representative** IEC gG envelope (four gate points), not a named
+  manufacturer datasheet.
+- Four-wire simplifications: the neutral conductor is sized equal to the phase; the
+  largest surge loads (inverter AC, chargers) are modelled constant-power (np = 0); the
+  feeder resistance is calibration-derived, not a cable-datasheet R/km.
+- Results are **scenario-dependent**: a single headline rate (e.g. 0%) is for one
+  configuration — use the heatmap and sweeps for the envelope.
+- The Beacon's demonstrated benefit here is **telemetry and phase-rebalancing, not
+  blow-out reduction**.
+
+---
+
+## Deploy (Streamlit Community Cloud)
+
+Self-contained — no secrets, databases or external services — so it deploys straight
+from this repository: sign in at [share.streamlit.io](https://share.streamlit.io) with
+the GitHub account that owns the repo, **Create app → from GitHub**, pick this repo,
+branch `main`, main file `app.py`, and deploy. The default headline is precomputed and
+loads instantly; a live re-run of a changed scenario is CPU-bound and takes longer on a
+free single-vCPU host (lower "Trials per mode" in the sidebar for a quicker pass).
 
 ---
 
@@ -207,27 +194,32 @@ can switch a load *on*; any fault falls back to pass-through.
 
 ```
 engine/            pure, UI-free, tested physics + controller
-  config.py        immutable scenario configuration
+  config.py        immutable scenario configuration (+ model flags)
   appliances.py    appliance profiles
   devices.py       device population builder (struct-of-arrays)
-  grid.py          LV feeder electrical model
+  grid.py          LV feeder model: resistive baseline + four-wire route
+  loadflow.py      four-wire unbalanced backward-forward (Kersting) solver
   thermal.py       IEC 60076-7 (+ IEEE C57.91) transformer + room models
-  fuse.py          per-phase fuse heating / melting
+  fuse.py          first-order I²t fuse, gG calibration, motor inrush
   pacer_core.py    the seven-rule controller
   beacon.py        per-transformer Beacon (mode C)
   simulation.py    one deterministic minute-by-minute trial
-  montecarlo.py    N trials + statistics
+  montecarlo.py    N trials + statistics + sensitivity sweep
   stats.py         Clopper–Pearson + two-proportion test
+  precompute.py    committed instant-open headline
   cli.py           command-line headline comparison
 app.py             Streamlit UI (UI only; drives and reads the engine)
-theme/             theme system
-  palette.py       the two palettes — neumorphic + minimalist (exact hexes)
-  css.py           injected CSS: CSS variables + Streamlit restyle
+theme/             theme + visuals
+  palette.py       the Dribbble Modern palette (light + dark)
+  css.py           injected CSS: tokens + Streamlit restyle
   plotly_template.py  Plotly templates bound to the active theme
-  diagrams.py      hand-built, theme-aware SVG diagrams
-.streamlit/        config.toml (first-paint theme, clean chrome)
+  diagrams.py      hand-built, theme-aware SVG flow diagrams
+  technical.py     IEC single-line + phasor drawings
+  restart_anim.py  animated restart player (SVG + JS, real per-minute data)
+  viz3d.py         3D transformer hot-spot
+.streamlit/        config.toml (first-paint theme)
 tests/             golden-regression + determinism tests
 ```
 
 The UI (`app.py`, `theme/`) is UI only: all physics and statistics live in the
-Streamlit-free `engine` package, which the app merely drives and reads.
+Streamlit-free `engine` package, which the app drives and reads.
