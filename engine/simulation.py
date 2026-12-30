@@ -88,6 +88,10 @@ class TrialResult:
     stress_signal: np.ndarray = field(repr=False)  # mean impedance-normalised stress sensed (A)
     z_estimate_median: float = 0.0  # median self-measured line impedance (ohm)
     learned_normal_v_mean: float = 0.0  # mean learned-normal voltage at restoration (V)
+    # Observability study (not hashed): per-device Rule 4 self-impedance estimate
+    # and the true home upstream impedance it is trying to recover.
+    z_estimate_dev: np.ndarray = field(default_factory=lambda: np.zeros(0), repr=False)
+    z_true_dev: np.ndarray = field(default_factory=lambda: np.zeros(0), repr=False)
     # four-wire load-flow outputs (zero unless config.use_reactance)
     i_neutral_a: np.ndarray = field(default_factory=lambda: np.zeros(0), repr=False)
     vuf_pct: np.ndarray = field(default_factory=lambda: np.zeros(0), repr=False)
@@ -432,6 +436,8 @@ def run_trial(config: Config, trial_index: int = 0) -> TrialResult:
         n_held=ts_held,
         stress_signal=ts_stress,
         z_estimate_median=z_estimate_median,
+        z_estimate_dev=controller.z_estimate,
+        z_true_dev=feeder.home_upstream_impedance()[dev.home],
         learned_normal_v_mean=learned_normal_v_mean,
         i_neutral_a=ts_ineutral,
         vuf_pct=ts_vuf,
