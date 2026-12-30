@@ -32,7 +32,7 @@ from engine.simulation import TrialResult, run_trial, scenario_structure
 from engine.stats import clopper_pearson, two_proportion_z_test
 from theme import diagrams, palette, phase_colors, semantic, theme_css, themed_figure
 from theme.restart_anim import restart_feeder_html
-from theme.technical import phasor_svg
+from theme.technical import phasor_svg, single_line_svg
 from theme.viz3d import transformer_thermal_3d
 
 APP_VERSION = "0.4.0"
@@ -1038,6 +1038,23 @@ def _sim_structure(active, theme):
     st.caption("Every frame is a real computed minute of this run: per-phase load from the four-wire model, each fuse "
                "tripping at its own melt minute. Baseline rushes back in lockstep and a phase's fuse melts -> its homes "
                "go dark; PACER staggers the restart so the fuses hold. Switch modes and scrub the timeline.")
+    _kicker("Live load flow - the network at the baseline's worst minute")
+    bmp = ref.blow_minute_phase if getattr(ref, "blow_minute_phase", np.zeros(0)).size >= 3 else np.full(3, -1, dtype=int)
+    blown_mins = bmp[bmp >= 0]
+    tpk = int(blown_mins.min()) if blown_mins.size else int(np.argmax(ref.load_pu))  # the fuse-melt instant, else peak current
+    lf_pu = [float(ref.phase_load_pu[tpk, i]) for i in range(3)]
+    lf_blown = [0 <= int(bmp[i]) <= tpk for i in range(3)]
+    lf_in = float(ref.i_neutral_a[tpk]) if ref.i_neutral_a.size > tpk else 0.0
+    lf_vuf = float(ref.vuf_pct[tpk]) if ref.vuf_pct.size > tpk else 0.0
+    moment = "first fuse melts" if blown_mins.size else "peak-current minute"
+    _svg(single_line_svg(
+        config.nameplate_kva, s["fuse_current_a"], lf_pu, lf_blown, s["rated_phase_current_a"],
+        i_neutral_a=lf_in, vuf_pct=lf_vuf, v_ln=config.v_ln, v_rep=float(ref.rep_voltage[tpk]),
+        pf=config.power_factor, loading_pu=float(ref.load_pu[tpk]), homes_per_phase=s["homes_per_phase"],
+        instant_label=f"baseline, {moment} (+{tpk - ref.restore_minute} min)"))
+    st.caption("A single-instant snapshot of the four-wire load flow at the most stressed minute: per-phase current "
+               "and loading, the earthed-neutral return current, and the NEMA voltage unbalance -- the imbalance PACER "
+               "and the Beacon work to pull back. Fuse colour marks which phase has melted.")
     _kicker("Three-phase + neutral phasors (live)")
     peak_phase = ref.phase_load_pu.max(axis=0)
     _svg(phasor_svg(peak_phase))
