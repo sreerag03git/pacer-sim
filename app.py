@@ -10,7 +10,6 @@ Run:  streamlit run app.py
 
 from __future__ import annotations
 
-import base64
 import datetime as _dt
 import hashlib
 from dataclasses import replace
@@ -100,14 +99,10 @@ _TREFOIL_INNER = (
     '<rect x="17.6" y="6" width="4.8" height="13" rx="2.4" fill="#EF9F27" transform="rotate(120 20 20)"/>'
     '<rect x="17.6" y="6" width="4.8" height="13" rx="2.4" fill="#5DCAA5" transform="rotate(240 20 20)"/>'
     '<circle cx="20" cy="20" r="2.6" fill="#fff"/>')
-_FAVICON_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="64" height="64">'
-                + _TREFOIL_INNER + '</svg>')
-try:  # raster fallback for browsers that do not render SVG favicons (generated: scripts/make_favicon.py)
-    _FAVICON_PNG_B64 = base64.b64encode((Path(__file__).parent / "assets" / "favicon.png").read_bytes()).decode()
-except OSError:
-    _FAVICON_PNG_B64 = ""
+# Single-colour green stamp for the browser tab (generated: scripts/make_favicon.py).
+_FAVICON_PNG = str(Path(__file__).parent / "assets" / "pacer_icon.png")
 
-st.set_page_config(page_title="PACER-Sim", page_icon=_FAVICON_SVG, layout="wide",
+st.set_page_config(page_title="PACER-Sim", page_icon=_FAVICON_PNG, layout="wide",
                    initial_sidebar_state="expanded")
 
 
@@ -385,20 +380,6 @@ def _footer(active: dict | None) -> None:
         f'<div class="pacer-foot">PACER-Sim v{APP_VERSION} &middot; build {BUILD_DATE} &middot; '
         f'Team PACERS &middot; Challenge 03 (Grid Reliability) &middot; last simulation {ran} &middot; '
         f'simulated results, openly reproducible.</div>', unsafe_allow_html=True)
-
-
-def _inject_favicon_fallback() -> None:
-    # Streamlit emits only one favicon (the SVG). Add the PNG as an <alternate icon>
-    # in <head> so SVG-capable browsers keep the vector and the rest fall back to the
-    # raster. Rendered last so its empty component adds no gap above the content;
-    # additive -- if the injection is blocked, the SVG favicon still stands.
-    if _FAVICON_PNG_B64:
-        components.html(
-            "<script>try{var d=window.parent.document;"
-            "if(!d.getElementById('pacer-fav-png')){var l=d.createElement('link');"
-            "l.id='pacer-fav-png';l.rel='alternate icon';l.type='image/png';"
-            "l.href='data:image/png;base64," + _FAVICON_PNG_B64 + "';d.head.appendChild(l);}}"
-            "catch(e){}</script>", height=0)
 
 
 # ===========================================================================
@@ -2273,7 +2254,6 @@ def main() -> None:
         _page_team()
 
     _footer(active)
-    _inject_favicon_fallback()
 
 
 if __name__ == "__main__":
