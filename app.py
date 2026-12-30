@@ -107,8 +107,11 @@ def _compute_modes(config: Config, trial_index: int) -> dict[str, TrialResult]:
 
 
 @st.cache_data(show_spinner=False, hash_funcs={Config: lambda c: c.key()})
-def _compute_structure(config: Config) -> dict:
-    return scenario_structure(config)
+def _compute_structure(config: Config, trial_index: int) -> dict:
+    # trial_index must match the displayed trial: scenario_structure and run_trial seed
+    # device placement from the same SeedSequence([seed, trial_index, 0]), so the per-phase
+    # home split only lines up with the replayed series when both use the same trial.
+    return scenario_structure(config, trial_index)
 
 
 def _config_hash(config: Config) -> str:
@@ -733,7 +736,7 @@ def _do_run(config: Config, allow_precomputed: bool = False) -> None:
 
             mc = run_monte_carlo(config, progress=cb)
         holder.empty()
-    structure = _compute_structure(config)
+    structure = _compute_structure(config, 0)  # sim_trial is reset to 0 just below
     st.session_state.active = {"key": config.key(), "config": config, "mc": mc,
                                "structure": structure, "ts": _dt.datetime.now()}
     st.session_state.sim_trial = 0
@@ -2072,6 +2075,11 @@ def main() -> None:
     if area == "Simulator":
         tc1, tc2 = st.columns([1, 3], vertical_alignment="bottom")
         tc1.number_input("Representative trial (scenario)", 0, 999, key="sim_trial")
+        if active is not None:
+            # Keep the structure (per-phase home split) on the SAME trial as the replayed
+            # series, so the restart player and load-flow snapshot count the homes of the
+            # trial they animate, not trial 0.
+            active["structure"] = _compute_structure(active["config"], int(st.session_state.sim_trial))
         if active is not None and replace(active["config"], mc_runs=0).key() != replace(config, mc_runs=0).key():
             tc2.warning("Scenario changed since the last run -- press Run simulation to refresh.")
         tabs = st.tabs([name for name, _ in _SIM_VIEWS])
