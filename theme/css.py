@@ -297,35 +297,30 @@ div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"]:f
 .pacer-loading .col p { color: var(--muted); font-size: 0.86rem; line-height: 1.5; margin: 0; }
 @media (max-width: 680px) { .pacer-loading .cols { flex-direction: column; gap: 1.1rem; } }
 
-/* First-open splash: the REAL worst-phase-load waveform from the committed run --
-   the baseline surge piercing the fuse line, PACER calm beneath -- draws itself on
-   via pure CSS/SVG (Streamlit strips JS, so this is deliberately script-free) over
-   the first render, then fades out. The paths are the actual simulation output,
-   baked static so the splash costs nothing at open time. Semantic trio: danger =
-   surge, caution = fuse limit, ok = safe. z-index clears Streamlit's sidebar
-   (999991). Shown once per session; reduced-motion users skip it entirely. */
-.pacer-splash { position: fixed; inset: 0; z-index: 1000000; background: var(--bg);
+/* Opening page: a calm branded cover shown once per session on first open, held a
+   few seconds (server-side) while the engine warms, then cleared. Light field, the
+   green-leaf "settle" mark, wordmark + full name, one slim bar that fills over the
+   hold, and the standards it runs on at the base. Pure CSS (Streamlit strips JS);
+   z-index clears Streamlit's sidebar. Fixed to the spec's light palette so the
+   first impression is identical regardless of the session theme. */
+.pboot { position: fixed; inset: 0; z-index: 1000000; background: #FBFBF9;
   display: flex; align-items: center; justify-content: center;
-  animation: pacer-splash-out 0.5s ease 2.25s forwards; }
-@keyframes pacer-splash-out { to { opacity: 0; visibility: hidden; } }
-.pacer-splash .inner { display: flex; flex-direction: column; align-items: center; gap: 1.0rem; width: min(560px, 86vw); }
-.pacer-splash .wm { font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif; font-weight: 700;
-  font-size: 2.0rem; letter-spacing: -0.02em; color: var(--text); }
-.pacer-splash .wm .dot { color: var(--accent); }
-.pacer-splash .cap { font-family: 'IBM Plex Mono', monospace; font-size: 0.8rem; color: var(--muted); }
-.pacer-splash svg.wave { width: 100%; height: auto; display: block; }
-.pacer-splash .grid { stroke: var(--border); stroke-width: 1; }
-.pacer-splash .fuse { stroke: var(--caution); stroke-width: 1.4; stroke-dasharray: 5 5; }
-.pacer-splash .lbl { font-size: 11px; font-family: 'IBM Plex Mono', monospace; }
-.pacer-splash .lbl.rat { fill: var(--muted); }
-.pacer-splash .lbl.fus { fill: var(--caution); }
-.pacer-splash .base, .pacer-splash .pac { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-.pacer-splash .base { stroke: var(--danger); stroke-dasharray: 794; stroke-dashoffset: 794; animation: pacer-draw 1.05s ease-out 0.35s forwards; }
-.pacer-splash .pac  { stroke: var(--ok); stroke-dasharray: 664; stroke-dashoffset: 664; animation: pacer-draw 1.05s ease-out 1.1s forwards; }
-@keyframes pacer-draw { to { stroke-dashoffset: 0; } }
-.pacer-splash .fadein { opacity: 0; animation: pacer-fade2 0.4s ease 0.1s forwards; }
-@keyframes pacer-fade2 { to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .pacer-splash { display: none; } }
+  animation: pboot-in 0.6s ease both; }
+.pboot-inner { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.pboot-wm { font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif; font-weight: 700;
+  font-size: 2.0rem; letter-spacing: -0.025em; color: #1A1A1A; margin-top: 16px; }
+.pboot-wm span { font-weight: 400; color: #3B6D11; }
+.pboot-exp { font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; color: #8A8A8A;
+  margin-top: 6px; letter-spacing: 0.02em; }
+.pboot-bar { width: 230px; height: 3px; background: #ECECEC; border-radius: 2px;
+  overflow: hidden; margin-top: 26px; }
+.pboot-bar span { display: block; height: 100%; width: 100%; background: #3B6D11;
+  transform-origin: left; animation: pboot-fill 4s linear both; }
+.pboot-std { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #8A8A8A;
+  margin-top: 22px; letter-spacing: 0.03em; }
+@keyframes pboot-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pboot-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { .pboot, .pboot-bar span { animation: none; } }
 
 /* Skip + back-to-top */
 .pacer-skip { position: absolute; left: -999px; top: 0; background: var(--accent); color: #fff; padding: 0.4rem 0.7rem; border-radius: 0 0 var(--radius-sm) 0; z-index: 2000; }
