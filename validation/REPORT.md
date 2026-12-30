@@ -229,6 +229,41 @@ Streamlit's native accessible widgets, outside this colour audit.
 
 ---
 
+## V8 — Rule 4 estimator under real sensor noise  → done
+
+Rule 4 senses stress as `(learned_normal_V − present_V) / self-measured impedance`,
+with Z estimated as the median of −dV/dI over a 16-sample ring. V8 drives the
+engine's **actual** estimator (`observe()` + the exact sag/Z stress line of
+`serve_pacer`, engine unmodified) through 4 000 devices under sensor noise taken
+from the real parts, and reports emergent recovery. Reproduce:
+`python scripts/validate_estimator.py`. Noise basis: **ACS712** ±1.5% total output
+error + V_NOISE(PP) = 11 mV at 100 mV/A → ~0.11 A p-p ≈ 0.018 A RMS floor (Allegro
+datasheet); **ZMPT101B** ~0.2–0.5% linearity (Zeming datasheet).
+
+| scenario | Z err (median) | stress 95% err | decisions correct | ambiguity band |
+|---|---|---|---|---|
+| clean | 0.0 % | 0.0 A | 100.0 % | 0 A |
+| datasheet systematic (±1.5% I, ±0.5% V gain) | 0.8 % | 1.6 A | 99.7 % | 0 A |
+| + well-averaged random (per-minute RMS) | 2.1 % | **7.7 A** | **98.6 %** | ±2.5 A |
+| + modest random (V 0.1%) | 6.5 % | 23.5 A | 95.8 % | ±17.5 A |
+| + poor / unfiltered (V 0.5%) | 41.5 % | 69.5 A | 77.8 % | ±82.5 A |
+
+Reading (emergent, as-is): the estimator is **exact when clean** (unbiased), and
+the **datasheet systematic gain errors essentially cancel** — a ±1.5% ACS712 gain
+plus ±0.5% ZMPT gain give only 0.8% self-impedance error and 99.7% correct back-off
+decisions — because Rule 4 is **differential** (both sag and dV/dI are same-sensor
+differences, so a fixed gain/offset divides out). The real sensitivity is to
+**random voltage resolution**: Z is inferred from a small dV (~0.3% of line voltage
+per A·Ω), so independent per-sample voltage noise matters. The controller's
+per-minute RMS reading (averaged over ~3 000 mains cycles) is what supplies that
+resolution — at a realistic residual (V 0.03%, I 0.02 A) per-phase stress is
+recovered to **within ±7.7 A (95%)** with **98.6%** of decisions correct and only a
+**±2.5 A** ambiguity band around the 60 A trigger. It degrades gracefully as the
+voltage measurement worsens — the honest requirement is adequate per-minute RMS
+averaging, which the design assumes. Surfaced in-app (V8 chart, Credibility page).
+
+---
+
 ## Findings / recommendations (for review — no code changed)
 
 1. **V3 fuse wording.** The fuse matches gG only near the ~2× operating point; it
@@ -260,7 +295,8 @@ change). All tracks are surfaced in-app on the Credibility page.
 0.01 %/30 000-trial number; V3/V5 relabelled for exactly what they validate; full
 fuse curve (2–10×) surfaced in-app; Beacon HMAC made a tested reference
 (`engine/beacon_auth.py`, RFC 2104 / RFC 4231 KAT); V6 Sobol (SALib); V7 WCAG
-contrast audit + fix. Already in place before this round: **tested engine + CI**
+contrast audit + fix; **V8 estimator-under-sensor-noise** (ACS712 / ZMPT101B).
+Already in place before this round: **tested engine + CI**
 (`.github/workflows/ci.yml`, pytest on every push — green) and **per-node radial
 load-flow** (four-wire Kersting sweep, `engine/loadflow.py` — not single-bus).
 
@@ -272,10 +308,6 @@ load-flow** (four-wire Kersting sweep, `engine/loadflow.py` — not single-bus).
   cases directly. A clean benchmark means validating the Kersting backward-forward
   sweep *kernel* against a published case (or pandapower on a matched radial) with
   careful model-matching — a focused next piece, not a wording change.
-- **dV/dI estimator under sensor noise (ZMPT101B / ACS712).** Rule 4 sensing lives
-  inside the controller loop (`engine/pacer_core.py`); a noise study needs a clean
-  injection hook into the sensed V/I — an engine change to design carefully
-  (keeping the golden intact), so deferred rather than rushed.
 - **Second CLPU regime — India summer-AC dataset (DOAJ).** The engine is already
   AC-driven (42 °C restart), so this is a confirmation against that specific
   dataset; needs the data fetched/parsed.
