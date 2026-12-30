@@ -2001,6 +2001,27 @@ def _validation_sobol_chart(v6, theme):
     return fig
 
 
+def _validation_estimator_chart(v8, theme):
+    """Per-phase stress-recovery error (95%) per sensor-noise scenario, bar colour
+    and label by back-off decision accuracy. Shows systematic error cancels and
+    where random voltage noise begins to bite."""
+    sem = semantic(theme)
+    sc = v8["scenarios"]
+    labels = [s["scenario"] for s in sc]
+    p95 = [s["stress_abs_p95_a"] for s in sc]
+    acc = [s["decision_accuracy_pct"] for s in sc]
+    colors = [sem["ok"] if a >= 95 else (sem["caution"] if a >= 85 else sem["danger"]) for a in acc]
+    fig = themed_figure(theme, height=320)
+    fig.add_trace(go.Bar(y=labels, x=p95, orientation="h", marker_color=colors,
+                         text=[f"{a:.1f}% correct" for a in acc],
+                         textposition="outside", cliponaxis=False))
+    fig.update_layout(title="Rule 4 stress recovery under sensor noise (ACS712 + ZMPT101B)",
+                      yaxis=dict(autorange="reversed"), showlegend=False,
+                      xaxis=dict(title="per-phase stress recovery error, 95% (A) -- lower is better",
+                                 range=[0, max(p95) * 1.3 + 5]))
+    return fig
+
+
 def _render_validation(theme: str) -> None:
     v1, v2, v3, v4, v5 = (_load_validation(f"v{i}_results.json") for i in (1, 2, 3, 4, 5))
     st.markdown("#### Validation against measured data & standards (V1-V5)")
@@ -2060,6 +2081,22 @@ def _render_validation(theme: str) -> None:
                    "tightness third and carrying the most interaction. Ambient and vulnerable-share score ~0 -- ambient "
                    "drives the thermal margin (V4), not the electrical surge peak, and the vulnerable lever is "
                    "PACER-only (no effect on the Baseline).")
+
+    v8 = _load_validation("v8_estimator.json")
+    if v8:
+        st.markdown("##### Rule 4 estimator under real sensor noise (V8)")
+        st.plotly_chart(_validation_estimator_chart(v8, theme), width='stretch', theme=None, config=_chart_config())
+        sc = {s["scenario"]: s for s in v8["scenarios"]}
+        syst, good = sc.get("datasheet systematic", {}), sc.get("+ well-averaged random", {})
+        st.caption(
+            f"The real engine estimator (observe() + the exact sag/Z stress formula) driven through {v8['n_devices']:,} "
+            f"devices under {v8['parts']['current']} and {v8['parts']['voltage']} noise. Rule 4 is differential (sag and "
+            f"dV/dI are same-sensor differences), so the datasheet systematic gain errors cancel: {syst.get('z_err_median_pct')}% "
+            f"self-impedance error, {syst.get('decision_accuracy_pct')}% of back-off decisions correct. Adding realistic "
+            f"per-minute-RMS-averaged random noise recovers per-phase stress to within +/-{good.get('stress_abs_p95_a')} A "
+            f"(95%), {good.get('decision_accuracy_pct')}% decisions correct. It degrades only when the voltage is poorly "
+            "resolved (bottom bar) -- the honest requirement is adequate per-minute RMS averaging, which the design assumes. "
+            "Reproduce: scripts/validate_estimator.py.")
 
     st.markdown(
         '<div class="pacer-card"><b>Honest scope (what these checks do and do not claim)</b><ul>'

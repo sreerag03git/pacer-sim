@@ -1,0 +1,62 @@
+{
+  "source": "engine observe()/z_estimate + exact stress formula; engine unmodified",
+  "parts": {
+    "current": "ACS712 (+/-1.5% gain, 0.018 A RMS floor)",
+    "voltage": "ZMPT101B (~0.2-0.5% linearity)"
+  },
+  "n_devices": 4000,
+  "warmup_min": 150,
+  "trigger_a": 60.0,
+  "scenarios": [
+    {
+      "scenario": "clean",
+      "basis": "no noise -- validates the estimator is unbiased",
+      "z_err_median_pct": 0.0,
+      "z_err_p95_pct": 0.0,
+      "stress_bias_a": -0.0,
+      "stress_abs_p95_a": 0.0,
+      "decision_accuracy_pct": 100.0,
+      "ambiguity_band_a": 0.0
+    },
+    {
+      "scenario": "datasheet systematic",
+      "basis": "ZMPT +/-0.5% + ACS712 +/-1.5% gain (datasheet 'total output error'), no random -- differential cancellation",
+      "z_err_median_pct": 0.76,
+      "z_err_p95_pct": 1.6,
+      "stress_bias_a": -0.01,
+      "stress_abs_p95_a": 1.6,
+      "decision_accuracy_pct": 99.7,
+      "ambiguity_band_a": 0.0
+    },
+    {
+      "scenario": "+ well-averaged random",
+      "basis": "residual V 0.03% + I 0.02 A, after per-minute RMS over ~3000 mains cycles (ACS712 ~0.018 A floor)",
+      "z_err_median_pct": 2.15,
+      "z_err_p95_pct": 8.72,
+      "stress_bias_a": -0.07,
+      "stress_abs_p95_a": 7.69,
+      "decision_accuracy_pct": 98.62,
+      "ambiguity_band_a": 2.5
+    },
+    {
+      "scenario": "+ modest random",
+      "basis": "residual V 0.1% + I 0.02 A -- lighter averaging / lower-res ADC",
+      "z_err_median_pct": 6.55,
+      "z_err_p95_pct": 30.2,
+      "stress_bias_a": -2.45,
+      "stress_abs_p95_a": 23.5,
+      "decision_accuracy_pct": 95.78,
+      "ambiguity_band_a": 17.5
+    },
+    {
+      "scenario": "+ poor/unfiltered",
+      "basis": "V 0.5% (1.2 V) + I 0.05 A -- low-resolution or noisy field install",
+      "z_err_median_pct": 41.46,
+      "z_err_p95_pct": 203.71,
+      "stress_bias_a": -21.35,
+      "stress_abs_p95_a": 69.55,
+      "decision_accuracy_pct": 77.78,
+      "ambiguity_band_a": 82.5
+    }
+  ]
+}
