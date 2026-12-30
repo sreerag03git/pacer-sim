@@ -266,7 +266,7 @@ def _hero() -> None:
         'cut becomes a 5-hour blackout. PACER puts a seven-rule, communication-free protocol inside the '
         'devices so they stagger and soften their own restart; an optional per-transformer Beacon makes '
         'it fuse-aware.</p>'
-        '<div class="tags"><span class="tag">200 &rarr; 1 fuse blow-outs</span>'
+        '<div class="tags"><span class="tag">100% &rarr; 0% fuse blow-outs</span>'
         '<span class="tag">Rs 0 to households</span><span class="tag">8 new mechanisms</span>'
         '<span class="tag">IEC 60076-7 grounded</span></div></div>',
         unsafe_allow_html=True)
@@ -331,7 +331,7 @@ def _page_problem() -> None:
     ])
     st.caption("Sources: CEA Standardization Cell (29 Oct 2025, via SolarQuarter/Mercom India); Ministry of "
                "Power / PIB (21 Feb 2025); PIB RDSS progress (2 Feb 2026). Headline collapse figures are "
-               "simulated (PACER-Sim): overloaded transformer, 200 homes, 2-hour evening cut, 200 runs.")
+               "simulated (PACER-Sim): overloaded transformer, 200 homes, 2-hour evening cut, 120 runs.")
     _back_to_top()
 
 
@@ -564,9 +564,10 @@ def _page_team() -> None:
         "networking is required and it embeds for free in a Rs 1,350-2,300 plug-in Module or charger "
         "firmware. Each targeted transformer optionally carries a Beacon that tracks each phase's temperature "
         "and broadcasts radio guidance to hold every phase below 85% of its fuse-melting load. A web app "
-        "helps DISCOMs target transformers and rebalance phases. In 200 simulated restorations of an "
-        "overloaded transformer, today's uncoordinated restart burns a tight fuse every time; with PACER it "
-        "drops sharply, and with the Beacon further still. Each targeted transformer saves 2,400-3,600 "
+        "helps DISCOMs target transformers and rebalance phases. In repeated simulated restorations of an "
+        "overloaded transformer, today's uncoordinated restart burns a tight fuse every time; with PACER the "
+        "fuse holds through the restart in this scenario, and the Beacon adds per-phase thermal protection on "
+        "top. Each targeted transformer saves 2,400-3,600 "
         "customer-hours of outage per summer and 0.35-1.5 t CO2e a year; households pay nothing.")
     st.caption("Submission: Schneider Electric challenge, Challenge 03 - Grid Reliability. "
                "Contact: sreeragmr03@gmail.com.")
