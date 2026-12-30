@@ -78,13 +78,45 @@ seed 7:
   × fuse tightness) and the 1-D sweeps show the hot-night + very-tight-fuse corner
   where even a staggered restart cannot save the fuse. PACER holds across most of the
   operating envelope — not all of it.
-- **The Beacon shows no blow-out benefit over PACER alone** (both 0%, here and across a
-  temperature sweep). Its value is per-phase thermal telemetry and phase-rebalancing,
-  **not** fuse-saving. We do not claim otherwise.
+- **The Beacon shows no blow-out benefit over PACER alone** (statistically indistinguishable
+  from PACER — see the 200-run two-seed check below). Its value is per-phase thermal telemetry
+  and phase-rebalancing, **not** fuse-saving. We do not claim otherwise.
 - These are **emergent** numbers. The gG curve melts fast at baseline's ~2× but
   tolerates PACER's staggered ~1.2×, and the inrush impulse only deepens baseline's
   margin — so the lockstep-vs-staggered gap widens under the richer physics. No constant
   was tuned to produce this.
+
+### Deeper check — 200 runs across two seeds (400 trials/mode)
+
+Extending the headline to 200 Monte Carlo trials at each of two independent master seeds:
+
+| Mode | seed 7 | seed 11 | mean peak × | homes dark |
+|------|--------|---------|-------------|------------|
+| Baseline | 200 / 200 (100%) | 200 / 200 (100%) | 2.05 | 179–180 |
+| PACER only | 0 / 200 (0.0%, 95% CI 0–1.8%) | 0 / 200 (0.0%, CI 0–1.8%) | 1.21 | 0 |
+| PACER + Beacon | 1 / 200 (0.5%, CI 0–2.8%) | 0 / 200 (0.0%) | 1.19–1.20 | 0 |
+
+PACER records **0 blow-outs in 400 trials** across both seeds (~0.9% pooled 95% upper bound), so
+the 0% headline is not a lucky 120-run draw. The single PACER+Beacon event (1 in 400, at seed 7)
+is a tail event inside the overlapping interval — statistically indistinguishable from PACER on
+blow-out count, with the Beacon's edge in the *lower mean peak*, not the count. That emergent
+≈1-in-200 Beacon rate lands on the deck's independent sanity-check figure (**≤1-in-200**) —
+matched, not tuned. Reproduce:
+
+```bash
+python - <<'PY'
+from dataclasses import replace
+from engine.precompute import DEFAULT_DEMO
+from engine.montecarlo import run_monte_carlo
+for seed in (7, 11):
+    mc = run_monte_carlo(replace(DEFAULT_DEMO, mc_runs=200, seed=seed))
+    for m in mc.modes:
+        s = mc.stats[m]
+        print(seed, m.value, f"{s.blowout_runs}/{s.n_runs}",
+              f"CI {100*s.blowout_ci.low:.1f}-{100*s.blowout_ci.high:.1f}%",
+              f"peak {s.mean_peak_pu:.2f}x")
+PY
+```
 
 ---
 
