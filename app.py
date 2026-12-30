@@ -1960,6 +1960,29 @@ def _validation_calibration_chart(v5, theme):
     return fig
 
 
+def _validation_fuse_chart(v3, theme):
+    """Full fuse time-current curve: model pre-arcing time vs the Siemens 3NA30 gG
+    datasheet band at 2x/3x/5x/10x In. Honest -- in-band at the ~2x operating point,
+    progressively too slow above 3x (carried by the I2t inrush path by design)."""
+    sem = semantic(theme)
+    ds = [r for r in v3["rows"] if r["kind"] == "ds"]
+    x = [r["mult"] for r in ds]
+    lo = [r["ref_lo"] for r in ds]
+    hi = [r["ref_hi"] for r in ds]
+    my = [r["model_s"] for r in ds]
+    dot = ["#3B6D11" if r["verdict"] == "in band" else "#C0373E" for r in ds]
+    fig = themed_figure(theme, height=340)
+    fig.add_trace(go.Scatter(x=x + x[::-1], y=hi + lo[::-1], fill="toself", mode="lines",
+                             fillcolor="rgba(93,202,165,0.20)", line=dict(width=0),
+                             hoverinfo="skip", name="Siemens 3NA30 gG band"))
+    fig.add_trace(go.Scatter(x=x, y=my, mode="lines+markers", name="Fuse model (pre-arcing)",
+                             line=dict(color=sem["accent"], width=2), marker=dict(color=dot, size=11)))
+    fig.update_xaxes(type="log", title="current / rating (x In)")
+    fig.update_yaxes(type="log", title="pre-arcing time (s)")
+    fig.update_layout(title="Full fuse curve vs gG: in-band at 2x, too slow above 3x (by design)")
+    return fig
+
+
 def _render_validation(theme: str) -> None:
     v1, v2, v3, v4, v5 = (_load_validation(f"v{i}_results.json") for i in (1, 2, 3, 4, 5))
     st.markdown("#### Validation against measured data & standards (V1-V5)")
@@ -2001,6 +2024,12 @@ def _render_validation(theme: str) -> None:
     if v5:
         with vc2:
             st.plotly_chart(_validation_calibration_chart(v5, theme), width='stretch', theme=None, config=_chart_config())
+    if v3:
+        st.plotly_chart(_validation_fuse_chart(v3, theme), width='stretch', theme=None, config=_chart_config())
+        st.caption("Full fuse time-current curve (V3): the first-order surrogate sits inside the Siemens 3NA30 gG "
+                   "band at the ~2x operating point where restart blow-outs happen (green), and runs progressively "
+                   "too slow above 3x In (red) -- the short-circuit region is carried by the separate I2t inrush "
+                   "path, not this element model. It also does not trip at the 1.6x In conventional point.")
 
     st.markdown(
         '<div class="pacer-card"><b>Honest scope (what these checks do and do not claim)</b><ul>'
