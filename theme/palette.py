@@ -1,9 +1,10 @@
 """The light and dark palettes for the app's flat, bordered design system.
 
 Depth comes from a hairline border and a faint drop shadow, not from heavy fills.
-The colour story is deliberately restrained: a near-neutral canvas, one muted
-indigo accent for affordances and emphasis, and sober semantic tones (red / amber
-/ teal) reserved for meaning -- the accent is chrome, never a data series. A
+The colour story is deliberately restrained: a near-neutral canvas, one deep
+green accent for affordances and emphasis, and the three-phase tones (red / amber
+/ teal) carrying both the phases and meaning -- the accent is chrome, never a data
+series. A
 separate ``panel`` tone gives the SVG drawings a fill that stays legible against a
 same-coloured canvas.
 
@@ -26,14 +27,14 @@ PALETTES: dict[str, dict[str, str]] = {
         "border": "#E6E6EA",             # hairline border on cards and inputs
         "text": "#17181C",               # near-black ink
         "muted": "#65666E",              # secondary grey (AA 4.5:1)
-        "accent": "#4C5EC4",             # muted indigo -- affordances / fills / emphasis
-        "accent_ink": "#3B47A6",         # darker indigo for small accent TEXT (AA on white)
+        "accent": "#3B6D11",             # deep green -- affordances / fills / emphasis
+        "accent_ink": "#356411",         # darker green for small accent TEXT (AA on white)
         "cta_bg": "#17181C",             # primary CTA: solid ink
         "cta_fg": "#FFFFFF",
         "danger": "#C0373E",             # fuse blow / overload (AA 4.5:1)
         "caution": "#A27328",            # warnings -- deep amber (AA-large / graphical 3:1)
         "ok": "#317568",                 # healthy / safe (deep teal; AA 4.5:1)
-        "accent_soft": "rgba(76, 94, 196, 0.10)",
+        "accent_soft": "rgba(59, 109, 17, 0.10)",
         "danger_soft": "rgba(192, 55, 62, 0.10)",
         "grid": "rgba(23, 24, 28, 0.06)",
         "outage_band": "rgba(116, 123, 136, 0.08)",
@@ -43,9 +44,9 @@ PALETTES: dict[str, dict[str, str]] = {
         "shadow_inset": "none",
         "shadow_inset_sm": "none",
         # restrained categorical sequence; first three are the three phases
-        "cat1": "#4C5EC4",  # indigo
-        "cat2": "#317568",  # teal (matches ok)
-        "cat3": "#A27328",  # amber (matches caution)
+        "cat1": "#E24B4A",  # R phase -- red
+        "cat2": "#EF9F27",  # Y phase -- amber
+        "cat3": "#5DCAA5",  # B phase -- teal
         "cat4": "#6B7791",  # slate
         "cat5": "#B06A66",  # muted terracotta
     },
@@ -58,14 +59,14 @@ PALETTES: dict[str, dict[str, str]] = {
         "border": "#333845",
         "text": "#E6E8EE",
         "muted": "#8990A0",
-        "accent": "#7886E6",
-        "accent_ink": "#9AA6F0",
-        "cta_bg": "#7886E6",
+        "accent": "#8BC34A",
+        "accent_ink": "#A5D672",
+        "cta_bg": "#8BC34A",
         "cta_fg": "#15161B",
         "danger": "#E07179",
         "caution": "#E0A54A",
         "ok": "#4FB39E",
-        "accent_soft": "rgba(120, 134, 230, 0.16)",
+        "accent_soft": "rgba(139, 195, 74, 0.16)",
         "danger_soft": "rgba(224, 113, 121, 0.14)",
         "grid": "rgba(230, 232, 238, 0.08)",
         "outage_band": "rgba(137, 144, 160, 0.10)",
@@ -74,9 +75,9 @@ PALETTES: dict[str, dict[str, str]] = {
         "shadow_sm": "0 1px 2px rgba(0,0,0,0.35)",
         "shadow_inset": "none",
         "shadow_inset_sm": "none",
-        "cat1": "#7886E6",
-        "cat2": "#4FB39E",
-        "cat3": "#E0A54A",
+        "cat1": "#E8726F",  # R phase -- red
+        "cat2": "#F0B457",  # Y phase -- amber
+        "cat3": "#68D0AC",  # B phase -- teal
         "cat4": "#8893AE",
         "cat5": "#CC8683",
     },

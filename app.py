@@ -95,10 +95,10 @@ SWEEP_RANGES: dict[str, list[float]] = {
 # never drift: a dark rounded tile, three phase-coloured bars at 0/120/240 deg,
 # a white hub. Passed to page_icon as an SVG string -> data:image/svg+xml favicon.
 _TREFOIL_INNER = (
-    '<rect width="40" height="40" rx="11" fill="#15161B" stroke="rgba(255,255,255,0.12)"/>'
-    '<rect x="17.6" y="6" width="4.8" height="13" rx="2.4" fill="#4C5EC4"/>'
-    '<rect x="17.6" y="6" width="4.8" height="13" rx="2.4" fill="#317568" transform="rotate(120 20 20)"/>'
-    '<rect x="17.6" y="6" width="4.8" height="13" rx="2.4" fill="#A27328" transform="rotate(240 20 20)"/>'
+    '<rect width="40" height="40" rx="11" fill="#1A1A1A" stroke="rgba(255,255,255,0.12)"/>'
+    '<rect x="17.6" y="6" width="4.8" height="13" rx="2.4" fill="#E24B4A"/>'
+    '<rect x="17.6" y="6" width="4.8" height="13" rx="2.4" fill="#EF9F27" transform="rotate(120 20 20)"/>'
+    '<rect x="17.6" y="6" width="4.8" height="13" rx="2.4" fill="#5DCAA5" transform="rotate(240 20 20)"/>'
     '<circle cx="20" cy="20" r="2.6" fill="#fff"/>')
 _FAVICON_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="64" height="64">'
                 + _TREFOIL_INNER + '</svg>')
@@ -1870,7 +1870,7 @@ def _results_card_html(active) -> str:
         '<style>body{font-family:system-ui,-apple-system,sans-serif;max-width:720px;margin:2rem auto;'
         'color:#272B33;padding:0 1rem}h1{font-size:1.5rem;margin-bottom:.2rem}table{border-collapse:collapse;'
         'width:100%;margin:1rem 0}td,th{border:1px solid #E3E7ED;padding:.5rem .7rem;text-align:left}'
-        '.k{color:#646A75;font-size:.85rem;line-height:1.5}.v{color:#4C5EC4;font-weight:600}</style></head><body>'
+        '.k{color:#646A75;font-size:.85rem;line-height:1.5}.v{color:#3B6D11;font-weight:600}</style></head><body>'
         '<h1>PACER-Sim &mdash; results card</h1>'
         f'<p class="k">Seed {cfg.seed} &middot; {cfg.homes} homes &middot; {cfg.nameplate_kva:.0f} kVA &middot; '
         f'fuse &times;{cfg.fuse_tightness:.2f} &middot; {cfg.peak_ambient_c:.0f}&#176;C peak &middot; '
