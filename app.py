@@ -225,6 +225,20 @@ h1 { font-size: 1.4rem !important; } .pacer-hero h1 { font-size: 1.5rem !importa
 </style>"""
 
 
+# Brand mark: three bars at 120 degrees (the three phases) meeting at the
+# transformer node, in the app's three phase colours so the logo and the
+# per-phase charts read as one system.
+def _logo_svg(px: int) -> str:
+    return (
+        f'<svg class="pacer-logo" viewBox="0 0 40 40" width="{px}" height="{px}" '
+        'role="img" aria-label="PACER-Sim logo">'
+        '<rect width="40" height="40" rx="11" fill="#15161B" stroke="rgba(255,255,255,0.12)"/>'
+        '<rect x="17.6" y="6" width="4.8" height="13" rx="2.4" fill="#4C5EC4"/>'
+        '<rect x="17.6" y="6" width="4.8" height="13" rx="2.4" fill="#317568" transform="rotate(120 20 20)"/>'
+        '<rect x="17.6" y="6" width="4.8" height="13" rx="2.4" fill="#A27328" transform="rotate(240 20 20)"/>'
+        '<circle cx="20" cy="20" r="2.6" fill="#fff"/></svg>')
+
+
 def _render_header(theme: str) -> None:
     st.markdown('<a class="pacer-skip" href="#main-content">Skip to content</a><span id="top"></span>',
                 unsafe_allow_html=True)
@@ -233,8 +247,11 @@ def _render_header(theme: str) -> None:
         c1, c2 = st.columns([8, 2], vertical_alignment="center")
         with c1:
             st.markdown(
-                '<div class="pacer-title">PACER<span class="dot">-</span>Sim</div>'
-                '<div class="pacer-subtitle">Phase-Aware Coordinated Energisation &amp; Recovery</div>',
+                '<div class="pacer-brand">'
+                f'{_logo_svg(36)}'
+                '<div><div class="pacer-title">PACER<span class="dot">-</span>Sim</div>'
+                '<div class="pacer-subtitle">Phase-Aware Coordinated Energisation &amp; Recovery</div>'
+                '</div></div>',
                 unsafe_allow_html=True)
         with c2:
             label = "Switch to dark" if theme == "light" else "Switch to light"

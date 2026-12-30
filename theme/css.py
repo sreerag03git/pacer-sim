@@ -188,6 +188,8 @@ div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"]:f
 .pacer-subtitle { color: var(--muted); font-size: 0.78rem; }
 .pacer-build { font-family: 'IBM Plex Mono', monospace; color: var(--muted); font-size: 0.74rem; text-align: right; line-height: 1.5; }
 .pacer-build b { color: var(--text); font-weight: 600; }
+.pacer-brand { display: flex; align-items: center; gap: 0.6rem; }
+.pacer-logo { display: block; flex: none; }
 
 /* Hero -- a defined panel with a thin accent top rule */
 .pacer-hero { position: relative; border-radius: var(--radius); overflow: hidden; padding: 2.1rem 2.1rem; margin: 0.2rem 0 1.4rem 0;
