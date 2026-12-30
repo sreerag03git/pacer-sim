@@ -280,6 +280,17 @@ def _splash_html() -> str:
         '</div></div>')
 
 
+def _fingerprint_svg() -> str:
+    # Recurring brand motif: a flattened echo of the restart waveform (flat, surge
+    # spike, damped settle) as a hairline at the top of every view, so the eight
+    # pages read as one object. Decorative chrome -- the accent colour, not danger.
+    return (
+        '<div class="pacer-fingerprint" aria-hidden="true">'
+        '<svg viewBox="0 0 1200 16" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">'
+        '<path d="M0,10 L360,10 L402,3 L430,12.5 L470,7.5 L512,10.8 L556,8.8 L610,9.8 L680,9.3 L1200,9.4"/>'
+        '</svg></div>')
+
+
 def _render_header(theme: str) -> None:
     st.markdown('<a class="pacer-skip" href="#main-content">Skip to content</a><span id="top"></span>',
                 unsafe_allow_html=True)
@@ -2122,6 +2133,7 @@ def main() -> None:
         config = st.session_state.active["config"] if st.session_state.active else Config()
 
     _render_header(theme)
+    st.markdown(_fingerprint_svg(), unsafe_allow_html=True)
     st.markdown('<span id="main-content"></span>', unsafe_allow_html=True)
 
     active = st.session_state.active

@@ -190,6 +190,11 @@ div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"]:f
 .pacer-build b { color: var(--text); font-weight: 600; }
 .pacer-brand { display: flex; align-items: center; gap: 0.6rem; }
 .pacer-logo { display: block; flex: none; }
+/* Recurring waveform fingerprint -- a hairline at the top of every view */
+.pacer-fingerprint { width: 100%; margin: -0.4rem 0 1.1rem; line-height: 0; }
+.pacer-fingerprint svg { width: 100%; height: 13px; display: block; }
+.pacer-fingerprint path { fill: none; stroke: var(--accent); stroke-width: 1.4; opacity: 0.5;
+  stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 
 /* Hero -- a defined panel with a thin accent top rule */
 .pacer-hero { position: relative; border-radius: var(--radius); overflow: hidden; padding: 2.1rem 2.1rem; margin: 0.2rem 0 1.4rem 0;
