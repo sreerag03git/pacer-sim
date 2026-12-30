@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import math
 
-_FS = "font-family:Inter,sans-serif"
-_FM = "font-family:'JetBrains Mono',monospace"
+_FS = "font-family:'IBM Plex Sans',sans-serif"
+_FM = "font-family:'IBM Plex Mono',monospace"
 
 
 def single_line_svg(nameplate_kva, fuse_a, phase_load_pu, phase_blown, v_ln=240.0,

@@ -55,23 +55,23 @@ def restart_feeder_html(modes, homes_per_phase, fuse_a, nameplate_kva, v_ln,
 _TEMPLATE = r"""<!doctype html>
 <html><head><meta charset="utf-8">
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
 * { box-sizing: border-box; }
 html,body { margin:0; padding:0; }
-#root { font-family:'Inter',system-ui,sans-serif; padding:4px 2px 0; }
+#root { font-family:'IBM Plex Sans',system-ui,sans-serif; padding:4px 2px 0; }
 .svgwrap { width:100%; }
 svg { width:100%; height:auto; display:block; }
-.mono { font-family:'JetBrains Mono',monospace; }
+.mono { font-family:'IBM Plex Mono',monospace; }
 .tabs { display:flex; gap:6px; margin:2px 0 8px; flex-wrap:wrap; }
-.tab { font:600 12px 'Inter',sans-serif; padding:5px 12px; border-radius:999px; cursor:pointer;
+.tab { font:600 12px 'IBM Plex Sans',sans-serif; padding:5px 12px; border-radius:999px; cursor:pointer;
        border:1px solid; background:transparent; transition:all .12s ease; }
 .bar { display:flex; align-items:center; gap:10px; margin-top:8px; flex-wrap:wrap; }
-.play { font:600 12px 'Inter',sans-serif; padding:6px 14px; border-radius:999px; cursor:pointer; border:1px solid; min-width:74px; }
+.play { font:600 12px 'IBM Plex Sans',sans-serif; padding:6px 14px; border-radius:999px; cursor:pointer; border:1px solid; min-width:74px; }
 input[type=range]{ flex:1; min-width:140px; accent-color:currentColor; height:4px; cursor:pointer; }
 .read { display:flex; gap:16px; align-items:baseline; margin:6px 2px 0; flex-wrap:wrap; }
-.read .big { font:700 15px 'JetBrains Mono',monospace; }
-.read .lab { font:500 11px 'Inter',sans-serif; }
-#statusLbl { font:600 12.5px 'Inter',sans-serif; margin:8px 2px 2px; min-height:18px; }
+.read .big { font:700 15px 'IBM Plex Mono',monospace; }
+.read .lab { font:500 11px 'IBM Plex Sans',sans-serif; }
+#statusLbl { font:600 12.5px 'IBM Plex Sans',sans-serif; margin:8px 2px 2px; min-height:18px; }
 </style></head>
 <body><div id="root">
   <div class="tabs" id="tabs"></div>

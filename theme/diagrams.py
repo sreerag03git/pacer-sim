@@ -8,8 +8,8 @@ engineering-grade: thin strokes, muted fills, no gradients or shadows.
 
 from __future__ import annotations
 
-_FS = "font-family:'Inter',sans-serif"
-_FM = "font-family:'JetBrains Mono',monospace"
+_FS = "font-family:'IBM Plex Sans',sans-serif"
+_FM = "font-family:'IBM Plex Mono',monospace"
 
 
 # --- small SVG builders ---------------------------------------------------------

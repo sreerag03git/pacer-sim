@@ -12,8 +12,8 @@ import plotly.graph_objects as go
 
 from theme.palette import palette
 
-_FONT = "Inter, system-ui, sans-serif"
-_MONO = "JetBrains Mono, monospace"
+_FONT = "IBM Plex Sans, system-ui, sans-serif"
+_MONO = "IBM Plex Mono, monospace"
 
 
 def _template(theme: str) -> go.layout.Template:
