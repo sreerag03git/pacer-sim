@@ -817,7 +817,9 @@ def _tab_methodology(theme):
             "- **Transformer thermal:** IEC 60076-7 top-oil + hot-spot at 1-min steps, with insulation ageing "
             "V = 2^((hot-spot - 98)/6). Swappable interface; a second conforming implementation (IEEE C57.91) is exercised by the tests.\n"
             "- **Fuse:** first-order element-heating surrogate for the fuse's I2t curve; never melts at rated, blows at 100% fuse-heat.\n"
-            "- **Electrical:** radial LV feeder with per-home series impedance; aggregate load produces each home's voltage sag.\n"
+            "- **Electrical:** radial LV feeder; each home sits at its own node, ordered near->far, behind the "
+            "cumulative upstream series impedance -- so voltage sags with distance and load at every home (not a "
+            "single-bus assumption). The opt-in four-wire mode adds cable reactance, the shared neutral and NEMA VUF.\n"
             "- **Rooms:** two-node (air + mass) thermal model driven by a diurnal ambient.\n"
             "- **Statistics:** Clopper-Pearson intervals and a pooled two-proportion z-test between modes.")
     with st.expander("Assumptions"):
@@ -825,11 +827,14 @@ def _tab_methodology(theme):
             "- Appliance penetrations and ratings are typical for an Indian LV network; not every home has every appliance.\n"
             "- The transformer runs near its rating under normal diversified load (an overloaded unit).\n"
             "- Phase assignment is independent per home, giving realistic phase imbalance.\n"
-            "- Voltages use a resistive LV feeder approximation; sensing lags action by one minute.")
+            "- Voltages are solved per home from the accumulated upstream drop (resistive by default, four-wire "
+            "with reactance when enabled); sensing lags action by one minute.")
     with st.expander("Limitations"):
         st.markdown(
             "- One-minute resolution averages out sub-minute transients such as motor inrush.\n"
             "- A single transformer is modelled; upstream (HV) dynamics are summarised by a source impedance.\n"
+            "- The LV feeder is one radial route (homes near->far on a single line); laterals and a branched tree "
+            "are not modelled, and the four-wire mode uses a shared-route per-segment impedance approximation.\n"
             "- The published 200/25/1 figures are a sanity check, not a fit target; results are reported honestly (see README).\n"
             "- In this engine the Beacon shows no statistically significant benefit over PACER-only: PACER's local "
             "throttling already clears the fuse in cool conditions, and under heat the health-first Rule 7 overrides the Beacon.\n"
