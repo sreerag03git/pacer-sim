@@ -246,6 +246,26 @@ div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"]:f
 .pacer-chip.caution { color: var(--caution); }
 .pacer-chip.accent { color: var(--accent-ink); }
 
+/* Human-beat band -- the equity moment; warm lamp-amber (#E8A33D) used only here */
+.pacer-humanband { display: flex; align-items: center; gap: 1.6rem; border: 1px solid var(--border);
+  border-radius: var(--radius); background: var(--surface); padding: 1.4rem 1.6rem; margin: 0.4rem 0 1rem;
+  box-shadow: var(--shadow); }
+.pacer-humanband .art { flex: none; width: 272px; }
+.pacer-humanband .art svg { width: 100%; height: auto; display: block; }
+.pacer-humanband .copy { flex: 1; min-width: 0; }
+.pacer-humanband .big { font-size: 1.45rem; font-weight: 600; color: var(--text); line-height: 1.2;
+  letter-spacing: -0.01em; margin: 0 0 0.5rem; }
+.pacer-humanband .sub { color: var(--muted); font-size: 0.95rem; line-height: 1.55; margin: 0; }
+.pacer-humanband .sub b { color: var(--text); font-weight: 600; }
+.pacer-humanband .equity { display: inline-block; margin-top: 0.75rem; font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.9rem; font-weight: 600; color: var(--caution); }
+.pacer-humanband .hb-line { fill: none; stroke: var(--text); opacity: 0.72; stroke-width: 1.6;
+  stroke-linejoin: round; stroke-linecap: round; }
+.pacer-humanband .hb-lit { fill: #E8A33D; stroke: #B5791F; stroke-width: 1; }
+.pacer-humanband .hb-label { fill: var(--muted); font-family: 'IBM Plex Mono', monospace; font-size: 10px; }
+@media (max-width: 680px) { .pacer-humanband { flex-direction: column; align-items: flex-start; gap: 1rem; }
+  .pacer-humanband .art { width: 100%; max-width: 320px; } }
+
 .pacer-foot { color: var(--muted); font-size: 0.76rem; margin-top: 2.2rem; padding-top: 0.9rem;
   font-family: 'IBM Plex Mono', monospace; border-top: 1px solid var(--border); }
 

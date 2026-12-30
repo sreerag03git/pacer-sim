@@ -291,6 +291,48 @@ def _fingerprint_svg() -> str:
         '</svg></div>')
 
 
+def _human_beat_band() -> str:
+    # The equity beat as a full-width moment, not a chip: two homes sharing one
+    # fuse (one with an AC, one without), both lit warm-amber again -- the home
+    # that added nothing to the surge is kept on too. Warm lamp-amber is used only
+    # here; the illustration is a flat schematic in the app's technical style.
+    art = (
+        '<svg viewBox="0 0 280 168" xmlns="http://www.w3.org/2000/svg" role="img" '
+        'aria-label="Two homes share one fuse; the home without an air-conditioner is lit again too">'
+        '<text class="hb-label" x="140" y="10" text-anchor="middle">shared fuse</text>'
+        '<line class="hb-line" x1="16" y1="26" x2="264" y2="26"/>'
+        '<rect class="hb-line" x="131" y="17" width="18" height="18" rx="3"/>'
+        '<line class="hb-line" x1="66" y1="26" x2="66" y2="56"/>'
+        '<line class="hb-line" x1="214" y1="26" x2="214" y2="56"/>'
+        '<polygon class="hb-line" points="34,82 66,56 98,82"/>'
+        '<rect class="hb-line" x="40" y="82" width="52" height="58"/>'
+        '<rect class="hb-lit" x="54" y="100" width="24" height="24"/>'
+        '<line class="hb-line" x1="66" y1="100" x2="66" y2="124"/>'
+        '<line class="hb-line" x1="54" y1="112" x2="78" y2="112"/>'
+        '<rect class="hb-line" x="92" y="95" width="18" height="17"/>'
+        '<line class="hb-line" x1="95" y1="100" x2="107" y2="100"/>'
+        '<line class="hb-line" x1="95" y1="104" x2="107" y2="104"/>'
+        '<line class="hb-line" x1="95" y1="108" x2="107" y2="108"/>'
+        '<text class="hb-label" x="66" y="156" text-anchor="middle">with AC</text>'
+        '<polygon class="hb-line" points="182,82 214,56 246,82"/>'
+        '<rect class="hb-line" x="188" y="82" width="52" height="58"/>'
+        '<rect class="hb-lit" x="202" y="100" width="24" height="24"/>'
+        '<line class="hb-line" x1="214" y1="100" x2="214" y2="124"/>'
+        '<line class="hb-line" x1="202" y1="112" x2="226" y2="112"/>'
+        '<text class="hb-label" x="214" y="156" text-anchor="middle">no AC</text>'
+        '</svg>')
+    return (
+        '<div class="pacer-humanband">'
+        f'<div class="art">{art}</div>'
+        '<div class="copy">'
+        '<p class="big">A blown fuse doesn&rsquo;t pick fairly.</p>'
+        '<p class="sub">The home with <b>no air-conditioner</b> &mdash; which added nothing to the surge '
+        '&mdash; goes dark just the same: no fan in the heat, no charge on the phone. PACER keeps the '
+        '<b>whole feeder</b> alive, not only the homes that drove the spike.</p>'
+        '<div class="equity">Rs 0 to households</div>'
+        '</div></div>')
+
+
 def _render_header(theme: str) -> None:
     st.markdown('<a class="pacer-skip" href="#main-content">Skip to content</a><span id="top"></span>',
                 unsafe_allow_html=True)
@@ -1942,11 +1984,7 @@ def _page_walkthrough() -> None:
         b = mc.stats[ControllerMode.BASELINE]
         st.markdown(f"Across **{mc.n_runs} randomised restarts**, the uncontrolled baseline blows the fuse in "
                     f"**{b.blowout_runs}/{b.n_runs} ({b.blowout_runs / b.n_runs * 100:.0f}%)** -- a 2-hour cut becomes a longer blackout.")
-        st.markdown(
-            '<div class="pacer-card"><p style="margin:0">And a blown fuse doesn\'t pick fairly. The homes with '
-            '<b>no air-conditioner</b> -- who added nothing to the surge -- sit in the dark just the same: no fan in '
-            'the heat, no charge on the phone, no recourse. PACER keeps the <b>whole feeder</b> alive, not only the '
-            'households that drove the spike.</p></div>', unsafe_allow_html=True)
+        st.markdown(_human_beat_band(), unsafe_allow_html=True)
     elif step == 2:
         st.markdown("## 3 &middot; PACER staggers and softens it")
         st.plotly_chart(_overlay(theme, trials, lambda tr: tr.phase_load_pu.max(axis=1),
