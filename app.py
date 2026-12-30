@@ -1978,17 +1978,17 @@ def _render_validation(theme: str) -> None:
                      f"overshoot a={a:.2f} (measured {bd[0]}-{bd[1]}); fast decay {tau:.1f} min", "in band"))
     if v3:
         r2 = next((r for r in v3["rows"] if abs(r["mult"] - 2.0) < 1e-6), None)
-        rows.append(("V3 - Fuse", "IEC 60269 gG (Siemens 3NA30 datasheet)",
+        rows.append(("V3 - Fuse (operating point)", "IEC 60269 gG (Siemens 3NA30 datasheet)",
                      f"{r2['model_s']:.0f} s at 2x In (datasheet {r2['ref_lo']:.0f}-{r2['ref_hi']:.0f} s)" if r2 else "see report",
-                     "matches at the ~2x operating point"))
+                     "matches at ~2x In -- one point, not the full curve"))
     if v4:
         rows.append(("V4 - Transformer thermal", "IEC 60076-7 Annex C worked step",
                      f"{v4['annex_c']['max_err']:.3f} C vs the standard's hand calculation", "reproduces the standard"))
     if v5:
         m, s = v5["model"], v5["spdcl"]
-        rows.append(("V5 - Per-home load scale", f"SPDCL {s['total_services']:,} real domestic services",
+        rows.append(("V5 - Per-home load scale", f"SPDCL {s['total_services']:,} services (billing scale, not time-resolved)",
                      f"{m['installed_kw_per_home']:.2f} kW/home installed (real median {s['kw_per_home_pctl']['50']:.2f}, "
-                     f"p90 {s['kw_per_home_pctl']['90']:.2f} kW)", "realistic urban home"))
+                     f"p90 {s['kw_per_home_pctl']['90']:.2f} kW)", "scale realistic (urban home); shape not validated here"))
     if rows:
         st.table(pd.DataFrame(rows, columns=["Track", "Checked against", "Model result", "Verdict"]))
     else:
