@@ -135,6 +135,11 @@ class Config:
     # together. Default 0 keeps the estimator as-is (golden); a modest value (~0.01)
     # stress-tests the "your estimator is too clean" critique.
     estimator_noise_ohm: float = 0.0
+    # Ablation: PACER rule numbers (2,3,4,5,6,7) to DISABLE, for the
+    # which-rules-carry-the-result study. Default empty = all rules on, so bare
+    # Config() is byte-identical (golden). The UI re-runs the headline with each
+    # rule off to measure its marginal contribution.
+    rules_disabled: tuple[int, ...] = ()
 
     # --- event timeline (minutes) ----------------------------------------------
     warmup_minutes: int = 180  # normal operation before the cut (learner trains here)
@@ -239,6 +244,7 @@ class Config:
             *(() if self.module_adoption >= 1.0 else (round(self.module_adoption, 6),)),
             *(("spoof",) if self.beacon_spoofed else ()),
             *(() if self.estimator_noise_ohm <= 0.0 else (round(self.estimator_noise_ohm, 6),)),
+            *(() if not self.rules_disabled else ("rd" + "".join(str(r) for r in sorted(self.rules_disabled)),)),
         )
 
     def with_mode(self, mode: ControllerMode) -> "Config":

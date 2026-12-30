@@ -214,6 +214,8 @@ class PacerController:
         )
         # Rule 2: each device draws a uniform random start inside the window.
         self._start_offset = np.floor(rng.uniform(0.0, window_min, size=self.D)).astype(int)
+        if 2 in self.cfg.rules_disabled:  # ablation: no random wait, all start at once
+            self._start_offset[:] = 0
         return True
 
     # ---------------------------------------------------------------------------
@@ -254,11 +256,13 @@ class PacerController:
         p = self.p
         m = minute_since_restore
         D = self.D
+        dis = self.cfg.rules_disabled  # ablation: rule numbers turned off (empty by default)
 
         # Rule 2: devices still inside their random wait stay off.
         newly_started = (~self._started) & (m >= self._start_offset)
         if np.any(newly_started):
-            self._cap[newly_started] = self.dev.soft_start_duty[newly_started]
+            # Rule 3 soft start sets the initial cap; ablated -> start at full.
+            self._cap[newly_started] = 1.0 if 3 in dis else self.dev.soft_start_duty[newly_started]
             self._started |= newly_started
 
         started = self._started
@@ -267,12 +271,17 @@ class PacerController:
         # Rule 3: soft-start ceiling, ramping to full over the 30-min window.
         minutes_since_start = np.maximum(m - self._start_offset, 0)
         ramp = np.clip(minutes_since_start / p.soft_start_window_min, 0.0, 1.0)
-        ceil_soft = self.dev.soft_start_duty + (1.0 - self.dev.soft_start_duty) * ramp
+        if 3 in dis:  # ablation: no soft-start ceiling
+            ceil_soft = np.ones(D)
+        else:
+            ceil_soft = self.dev.soft_start_duty + (1.0 - self.dev.soft_start_duty) * ramp
 
         # Rule 4: impedance-normalised stress relative to the learned normal.
         vnorm = self.learned_normal_v(minute_abs)
         sag = np.maximum(vnorm - v_sense, 0.0)
         stress_current = sag / np.maximum(self._z_est, p.z_min_ohm)
+        if 4 in dis:  # ablation: no stress sensing (-> no stress-driven back-off)
+            stress_current = np.zeros(D)
         self.last_mean_stress = float(stress_current[active].mean()) if np.any(active) else 0.0
         stressed = stress_current > p.stress_on_a
         unstressed = stress_current < p.stress_off_a
@@ -282,6 +291,8 @@ class PacerController:
         latch_draw = rng.integers(p.latch_min_min, p.latch_max_min + 1, size=D)
         step_draw = rng.uniform(p.step_up_min, p.step_up_max, size=D)
         trig = active & stressed & (~latch_active)
+        if 5 in dis:  # ablation: no back-off
+            trig = np.zeros(D, dtype=bool)
         self._cap = np.where(
             trig,
             np.maximum(self._cap * self.dev.backoff_multiplier, self.dev.backoff_floor),
@@ -291,6 +302,8 @@ class PacerController:
 
         # Rule 6: stepped return -- small random additive steps when clear.
         up = active & unstressed & (~latch_active) & (~trig)
+        if 6 in dis:  # ablation: no stepped return
+            up = np.zeros(D, dtype=bool)
         self._cap = np.where(up, self._cap + step_draw, self._cap)
 
         # Bound by the soft-start ceiling and by 1.0 (heat dose may override next).
@@ -303,6 +316,8 @@ class PacerController:
         # than letting it keep climbing) and it resumes on re-entry. At the first
         # hot minute the counter is zero, giving the 55% start exactly.
         hot = active & (room_temp > p.heat_trigger_c)
+        if 7 in dis:  # ablation: no heat-dose floor
+            hot = np.zeros(D, dtype=bool)
         self._heat_active = self._heat_active | hot
         rate = np.where(self.dev.is_vulnerable, p.heat_rate_vuln_per_min, p.heat_rate_per_min)
         self._heat_floor = np.where(

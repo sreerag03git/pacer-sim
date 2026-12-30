@@ -1548,6 +1548,48 @@ def _sim_assimilation(active, theme):
     else:
         st.caption("Press Run across seeds to check the headline holds beyond the demo seed.")
 
+    st.markdown("#### Ablation -- which rules carry the result")
+    ab1, ab2 = st.columns([3, 1])
+    ab1.caption("Each PACER rule switched off in turn, re-running the headline, so you can see which mechanisms carry "
+                "the protection. Rule 7 (heat floor) adds load for safety, so turning it off can *lower* blow-outs -- "
+                "that is its cost, measured honestly, not a failure.")
+    if ab2.button("Run ablation", width='stretch', key="abl_btn"):
+        groups = [("All rules on", ()), ("No random wait (R2)", (2,)), ("No soft start (R3)", (3,)),
+                  ("No stress back-off (R4+5)", (4, 5)), ("No stepped return (R6)", (6,)),
+                  ("No heat floor (R7)", (7,))]
+        per = 40
+        rows = []
+        holder = st.empty()
+        with holder.container():
+            bar = st.progress(0.0, text="Starting")
+            for gi, (label, dis) in enumerate(groups):
+                m = run_monte_carlo(replace(config, mc_runs=per, rules_disabled=dis),
+                                    modes=[ControllerMode.PACER],
+                                    progress=lambda fr, msg, gi=gi, label=label: bar.progress(
+                                        (gi + min(fr, 1.0)) / len(groups), text=label))
+                stt = m.stats[ControllerMode.PACER]
+                rows.append((label, 100.0 * stt.blowout_runs / stt.n_runs, float(stt.mean_peak_pu)))
+        holder.empty()
+        st.session_state.ablation = {"scenario": replace(config, mc_runs=0).key(), "rows": rows, "runs": per}
+    ab = st.session_state.get("ablation")
+    if ab and ab["scenario"] == replace(config, mc_runs=0).key():
+        labels = [r[0] for r in ab["rows"]]; rates = [r[1] for r in ab["rows"]]
+        base_rate = ab["rows"][0][1]
+        colors = [sem["ok"] if i == 0 else (sem["danger"] if rates[i] > base_rate + 1e-9 else sem["muted"])
+                  for i in range(len(rates))]
+        fig = themed_figure(theme, height=340)
+        fig.add_trace(go.Bar(x=labels, y=rates, marker_color=colors,
+                             text=[f"{r:.0f}%" for r in rates], textposition="outside"))
+        fig.update_layout(title=f"PACER blow-out rate with each rule off ({ab['runs']} runs)",
+                          yaxis_title="% of runs", xaxis_tickangle=-20)
+        st.plotly_chart(fig, width='stretch', theme=None, config=_chart_config())
+        st.caption(f"All rules on, PACER blows {base_rate:.0f}%. A rule that *carries* the protection raises the rate "
+                   "when removed (red) -- the random wait and soft start do the heavy lifting against the lockstep "
+                   "surge. The heat floor (R7) adds load by design, so removing it does not raise blow-outs; it is a "
+                   "safety mechanism, not a fuse-saver, shown here honestly.")
+    else:
+        st.caption("Press Run ablation to switch each rule off in turn and measure its marginal contribution.")
+
     st.markdown("#### Robustness -- a spoofed Beacon cannot make things worse")
     from dataclasses import replace
     si = int(st.session_state.sim_trial)
