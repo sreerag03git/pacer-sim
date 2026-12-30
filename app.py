@@ -412,7 +412,7 @@ def _hero() -> None:
         'cut becomes a 5-hour blackout. PACER puts a seven-rule, communication-free protocol inside the '
         'devices so they stagger and soften their own restart; an optional per-transformer Beacon makes '
         'it fuse-aware.</p>'
-        '<div class="tags"><span class="tag">100% &rarr; 0% fuse blow-outs</span>'
+        '<div class="tags"><span class="tag">100% &rarr; ~0% fuse blow-outs</span>'
         '<span class="tag">Rs 0 to households</span><span class="tag">8 new mechanisms</span>'
         '<span class="tag">IEC 60076-7 grounded</span></div></div>',
         unsafe_allow_html=True)
@@ -420,9 +420,9 @@ def _hero() -> None:
 
 def _page_overview() -> None:
     _hero()
-    _hero_number("100% → 0%",
-                 "fuse blow-outs after the restart -- baseline to PACER, default scenario, 120 runs "
-                 "(deck sanity-check: about 1 in 200)", "ok")
+    _hero_number("100% → ~0%",
+                 "fuse blow-outs after the restart, baseline to PACER -- the honest validated number is "
+                 "0.01% over 30,000 trials (1 blow-out; Credibility page). Deck sanity-check: about 1 in 200.", "ok")
     _stat_tiles([
         ("2,400-3,600", "customer-hours of outage avoided per transformer per summer", ""),
         ("Rs 0", "cost to households -- Modules fitted free", ""),
