@@ -144,6 +144,12 @@ def _stat_tiles(items: list[tuple[str, str, str]]) -> None:
                      unsafe_allow_html=True)
 
 
+def _hero_number(n: str, label: str, kind: str = "ok") -> None:
+    """One big headline figure, used once per page so a single number leads."""
+    st.markdown(f'<div class="pacer-stat hero {kind}"><div class="n">{n}</div>'
+                f'<div class="l">{label}</div></div>', unsafe_allow_html=True)
+
+
 def _card(title: str, bullets: list[str], kind: str = "accent") -> str:
     items = "".join(f"<li>{b}</li>" for b in bullets)
     return f'<div class="pacer-card {kind}"><h4>{title}</h4><ul>{items}</ul></div>'
@@ -175,7 +181,7 @@ def _init_state() -> None:
     st.session_state.setdefault("theme", "light")
     st.session_state.setdefault("active", None)
     st.session_state.setdefault("confirm_reset", False)
-    st.session_state.setdefault("section", "Simulator")
+    st.session_state.setdefault("section", "Highlights")
     st.session_state.setdefault("ledger", [])
     st.session_state.setdefault("sim_trial", 0)
     st.session_state.setdefault("sweep", None)
@@ -270,11 +276,13 @@ def _hero() -> None:
 
 def _page_overview() -> None:
     _hero()
+    _hero_number("100% → 0%",
+                 "fuse blow-outs after the restart -- baseline to PACER, default scenario, 120 runs "
+                 "(deck sanity-check: about 1 in 200)", "ok")
     _stat_tiles([
-        ("200 -> 1", "fuse blow-outs per 200 restorations (deck: Today -> PACER+Beacon)", "ok"),
-        ("2,400-3,600", "customer-hours of outage avoided per transformer per summer", "ok"),
-        ("Rs 0", "cost to households -- Modules fitted free", "ok"),
-        ("0.35-1.5 t", "CO2e avoided per transformer per year", "ok"),
+        ("2,400-3,600", "customer-hours of outage avoided per transformer per summer", ""),
+        ("Rs 0", "cost to households -- Modules fitted free", ""),
+        ("0.35-1.5 t", "CO2e avoided per transformer per year", ""),
     ])
     st.markdown("#### System at a glance")
     _svg(diagrams.system_architecture())
@@ -2024,7 +2032,7 @@ def _page_walkthrough() -> None:
     _back_to_top()
 
 
-_AREAS = ["Simulator", "Walkthrough", "Overview", "Problem & solution", "Impact & case", "Delivery", "Credibility", "Team & about"]
+_AREAS = ["Highlights", "Walkthrough", "Simulator", "Problem & solution", "Impact & case", "Delivery", "Credibility", "Team & about"]
 def _beacon_marginal(pac, bea):
     """Marginal blow-out reduction PACER-Core -> Beacon, with a 95% Wald CI and the
     pooled two-proportion p-value."""
@@ -2135,7 +2143,7 @@ def _sim_beacon(active, theme):
 
 
 _SIM_VIEWS = [
-    ("Overview", _sim_overview), ("Structure", _sim_structure), ("Environment", _sim_environment),
+    ("Summary", _sim_overview), ("Structure", _sim_structure), ("Environment", _sim_environment),
     ("Sensing", _sim_sensing), ("Detection", _sim_detection), ("Assimilation", _sim_assimilation),
     ("Beacon", _sim_beacon), ("Economics", _sim_economics), ("Ledger", None), ("Provenance", _sim_provenance),
 ]
@@ -2189,7 +2197,7 @@ def main() -> None:
                     fn(active, theme)
     elif area == "Walkthrough":
         _page_walkthrough()
-    elif area == "Overview":
+    elif area == "Highlights":
         _page_overview()
     elif area == "Problem & solution":
         tabs = st.tabs(["The problem", "The solution", "How it works", "Architecture & hardware"])
