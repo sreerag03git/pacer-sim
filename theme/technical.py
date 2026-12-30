@@ -94,6 +94,60 @@ def single_line_svg(nameplate_kva, fuse_a, phase_load_pu, phase_blown, rated_pha
     return "".join(b)
 
 
+def transformer_stepdown_svg(v_ln=240.0) -> str:
+    """Educational connection diagram: the 11 kV three-wire delta primary and the
+    four-wire 415/240 V earthed-star secondary of the Dyn11 distribution
+    transformer every run sits on. A schematic of the topology, no run data."""
+    v_ll = v_ln * 1.7320508
+    acc, mut, txt = "var(--accent)", "var(--muted)", "var(--text)"
+    ph = ["var(--cat1)", "var(--cat3)", "var(--muted)"]  # L1, L2, L3
+    b = ['<svg viewBox="0 0 720 330" xmlns="http://www.w3.org/2000/svg" width="100%">']
+    b.append(f'<text x="20" y="26" style="{_FS};font-size:13px;fill:{txt};font-weight:600">'
+             f'How the feeder is fed &#183; 11 kV delta &#8594; {v_ll:.0f}/{v_ln:.0f} V earthed star (Dyn11)</text>')
+
+    # primary: delta (3-wire, no neutral)
+    dvx, dvy = 150, 185
+    vT, vBL, vBR = (dvx, dvy - 60), (dvx - 52, dvy + 30), (dvx + 52, dvy + 30)
+    b.append(f'<path d="M{vT[0]} {vT[1]} L{vBL[0]} {vBL[1]} L{vBR[0]} {vBR[1]} Z" '
+             f'style="fill:none;stroke:{acc};stroke-width:2.6"/>')
+    for (vx, vy), lab, col, dx, dy, anc in [
+            (vT, "L1", ph[0], 0, -10, "middle"), (vBL, "L2", ph[1], -12, 5, "end"), (vBR, "L3", ph[2], 12, 5, "start")]:
+        b.append(f'<circle cx="{vx}" cy="{vy}" r="3.5" style="fill:{col}"/>')
+        b.append(f'<text x="{vx+dx}" y="{vy+dy}" text-anchor="{anc}" style="{_FM};font-size:11px;fill:{col}">{lab}</text>')
+    b.append(f'<text x="{dvx}" y="{dvy+70}" text-anchor="middle" style="{_FS};font-size:11px;fill:{mut}">11 kV primary &#183; delta (&#916;)</text>')
+    b.append(f'<text x="{dvx}" y="{dvy+86}" text-anchor="middle" style="{_FM};font-size:10px;fill:{mut}">3-wire, no neutral</text>')
+
+    # core coupling + step-down arrow
+    cxm = 360
+    b.append(f'<line x1="{cxm-6}" y1="150" x2="{cxm-6}" y2="220" style="stroke:{mut};stroke-width:1.6"/>')
+    b.append(f'<line x1="{cxm+6}" y1="150" x2="{cxm+6}" y2="220" style="stroke:{mut};stroke-width:1.6"/>')
+    b.append(f'<line x1="248" y1="185" x2="{cxm-18}" y2="185" style="stroke:{mut};stroke-width:1.4"/>')
+    b.append(f'<line x1="{cxm+18}" y1="185" x2="474" y2="185" style="stroke:{mut};stroke-width:1.4"/>')
+    b.append(f'<path d="M468 181 l8 4 l-8 4" style="fill:none;stroke:{mut};stroke-width:1.4"/>')
+    b.append(f'<text x="{cxm}" y="140" text-anchor="middle" style="{_FM};font-size:11px;fill:{txt}">Dyn11</text>')
+    b.append(f'<text x="{cxm}" y="245" text-anchor="middle" style="{_FM};font-size:10px;fill:{mut}">11 kV : {v_ll:.0f} V</text>')
+
+    # secondary: earthed star (4-wire)
+    wx, wy = 560, 185
+    for (ax, ay), lab, col, dx, dy, anc in [
+            ((wx, wy - 60), "L1", ph[0], 0, -10, "middle"),
+            ((wx - 52, wy + 30), "L2", ph[1], -12, 5, "end"),
+            ((wx + 52, wy + 30), "L3", ph[2], 12, 5, "start")]:
+        b.append(f'<line x1="{wx}" y1="{wy}" x2="{ax}" y2="{ay}" style="stroke:{col};stroke-width:2.6"/>')
+        b.append(f'<circle cx="{ax}" cy="{ay}" r="3.5" style="fill:{col}"/>')
+        b.append(f'<text x="{ax+dx}" y="{ay+dy}" text-anchor="{anc}" style="{_FM};font-size:11px;fill:{col}">{lab}</text>')
+    b.append(f'<circle cx="{wx}" cy="{wy}" r="4" style="fill:{txt}"/>')
+    b.append(f'<line x1="{wx}" y1="{wy}" x2="{wx+70}" y2="{wy}" style="stroke:{txt};stroke-width:2"/>')
+    b.append(f'<text x="{wx+74}" y="{wy-6}" style="{_FM};font-size:11px;fill:{txt}">N</text>')
+    b.append(f'<line x1="{wx}" y1="{wy}" x2="{wx}" y2="{wy+30}" style="stroke:{mut};stroke-width:1.6"/>')
+    for k, w in ((0, 13), (4, 8), (8, 4)):
+        b.append(f'<line x1="{wx-w/2}" y1="{wy+30+k}" x2="{wx+w/2}" y2="{wy+30+k}" style="stroke:{mut};stroke-width:1.6"/>')
+    b.append(f'<text x="{wx}" y="{wy+70}" text-anchor="middle" style="{_FS};font-size:11px;fill:{mut}">{v_ll:.0f} V L-L / {v_ln:.0f} V L-N &#183; star (Y)</text>')
+    b.append(f'<text x="{wx}" y="{wy+86}" text-anchor="middle" style="{_FM};font-size:10px;fill:{mut}">4-wire + earthed neutral (TN-S)</text>')
+    b.append("</svg>")
+    return "".join(b)
+
+
 def phasor_svg(phase_mag, theme_unused=None, title="Three-phase + neutral") -> str:
     """Three current phasors at 0/-120/+120 scaled by per-phase load, and the
     neutral phasor = their vector sum. A balanced set sums to ~0; imbalance grows it."""

@@ -32,7 +32,7 @@ from engine.simulation import TrialResult, run_trial, scenario_structure
 from engine.stats import clopper_pearson, two_proportion_z_test
 from theme import diagrams, palette, phase_colors, semantic, theme_css, themed_figure
 from theme.restart_anim import restart_feeder_html
-from theme.technical import phasor_svg, single_line_svg
+from theme.technical import phasor_svg, single_line_svg, transformer_stepdown_svg
 from theme.viz3d import transformer_thermal_3d
 
 APP_VERSION = "0.4.0"
@@ -391,6 +391,11 @@ def _page_how_it_works() -> None:
 
 def _page_architecture() -> None:
     _kicker("Architecture & hardware")
+    st.markdown("#### Distribution transformer -- 11 kV to the four-wire LV feeder")
+    _svg(transformer_stepdown_svg(Config().v_ln))
+    st.caption("The 11 kV network feeds a Dyn11 distribution transformer: a three-wire delta primary and a "
+               "four-wire earthed-star secondary. The restart surge PACER manages is the coincident load on this "
+               "transformer's LV side; the earthed neutral carries the imbalance the Beacon rebalances.")
     st.markdown("#### Low-voltage feeder -- where PACER sits")
     _svg(diagrams.feeder_topology())
     st.markdown("#### Plug-in Module (PACER Core)")
