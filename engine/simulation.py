@@ -92,6 +92,10 @@ class TrialResult:
     # and the true home upstream impedance it is trying to recover.
     z_estimate_dev: np.ndarray = field(default_factory=lambda: np.zeros(0), repr=False)
     z_true_dev: np.ndarray = field(default_factory=lambda: np.zeros(0), repr=False)
+    # B11 fairness (not hashed): per-home recovery ratio (first-hour served / warm-up
+    # served) and feeder position (upstream impedance), to check for starvation.
+    home_recovery_ratio: np.ndarray = field(default_factory=lambda: np.zeros(0), repr=False)
+    home_position_z: np.ndarray = field(default_factory=lambda: np.zeros(0), repr=False)
     # four-wire load-flow outputs (zero unless config.use_reactance)
     i_neutral_a: np.ndarray = field(default_factory=lambda: np.zeros(0), repr=False)
     vuf_pct: np.ndarray = field(default_factory=lambda: np.zeros(0), repr=False)
@@ -184,6 +188,10 @@ def run_trial(config: Config, trial_index: int = 0) -> TrialResult:
     ts_vuf = np.zeros(T)  # NEMA voltage unbalance (%); nonzero only with use_reactance
     ts_hs_phase = np.zeros((T, cfg.phases))  # per-phase hot-spot (C); per_phase_thermal only
     kind_masks = [dev.kind == k for k in range(5)]
+    # B11 fairness: accumulate per-home served appliance power over warm-up (reference)
+    # and the first 60 recovery minutes, to compare recovery by feeder position.
+    home_pre_sum = np.zeros(H); home_pre_cnt = 0
+    home_recov_sum = np.zeros(H); home_recov_cnt = 0
 
     rep_home = feeder.representative_home()
     room_minutes_hot = np.zeros(dev.n_rooms)
@@ -288,6 +296,10 @@ def run_trial(config: Config, trial_index: int = 0) -> TrialResult:
         # --- aggregate to homes and to the network ---
         home_appliance_kw = np.bincount(dev.home, weights=served * dev.rated_kw, minlength=H)
         home_power = np.where(supply_home, home_appliance_kw + dev.home_base_kw, 0.0)
+        if t < cfg.outage_start:
+            home_pre_sum += home_appliance_kw; home_pre_cnt += 1
+        elif cfg.restore_minute <= t < cfg.restore_minute + 60:
+            home_recov_sum += home_appliance_kw; home_recov_cnt += 1
 
         v_home = feeder.home_voltages(home_power)
         v_home_eff = np.where(supply_home, v_home, 0.0)
@@ -400,6 +412,9 @@ def run_trial(config: Config, trial_index: int = 0) -> TrialResult:
     homes_dark = int(np.count_nonzero(post_blown[dev.home_phase]))
     minutes_above_32 = float(room_minutes_hot.mean()) if dev.n_rooms else 0.0
     z_estimate_median = float(np.median(controller.z_estimate))
+    _pre_mean = home_pre_sum / max(home_pre_cnt, 1)
+    _recov_mean = home_recov_sum / max(home_recov_cnt, 1)
+    home_recovery_ratio = np.where(_pre_mean > 0.01, _recov_mean / np.maximum(_pre_mean, 1e-6), np.nan)
     learned_normal_v_mean = float(np.mean(controller.learned_normal_v(cfg.day_start_minute + cfg.restore_minute)))
 
     return TrialResult(
@@ -438,6 +453,8 @@ def run_trial(config: Config, trial_index: int = 0) -> TrialResult:
         z_estimate_median=z_estimate_median,
         z_estimate_dev=controller.z_estimate,
         z_true_dev=feeder.home_upstream_impedance()[dev.home],
+        home_recovery_ratio=home_recovery_ratio,
+        home_position_z=feeder.home_upstream_impedance(),
         learned_normal_v_mean=learned_normal_v_mean,
         i_neutral_a=ts_ineutral,
         vuf_pct=ts_vuf,

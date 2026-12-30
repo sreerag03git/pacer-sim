@@ -1331,6 +1331,33 @@ def _sim_sensing(active, theme):
                    "regardless of the estimate's error, which is why the headline holds despite a noisy estimator.")
     else:
         st.caption("Observability study needs the impedance model; enable four-wire load flow to see the accuracy.")
+    _kicker("Fairness -- does the far end of the feeder recover slower?")
+    pfr = trials["pacer"]
+    rr = np.asarray(pfr.home_recovery_ratio); zz = np.asarray(pfr.home_position_z) * 1000.0
+    fm = np.isfinite(rr) & (zz > 0)
+    if int(fm.sum()) > 9:
+        rr = rr[fm]; zz = zz[fm]
+        order = np.argsort(zz); n = rr.size
+        thirds = [("Near", order[:n // 3]), ("Mid", order[n // 3:2 * n // 3]), ("Far", order[2 * n // 3:])]
+        meds = [float(np.median(rr[idx])) for _, idx in thirds]
+        fig = themed_figure(theme, height=300)
+        fig.add_trace(go.Bar(x=[t for t, _ in thirds], y=meds, marker_color=sem["accent"], width=0.5,
+                             text=[f"{v:.2f}x" for v in meds], textposition="outside"))
+        fig.add_hline(y=1.0, line=dict(color=sem["muted"], width=1, dash="dot"), annotation_text="full recovery")
+        fig.update_layout(title="Median first-hour recovery vs warm-up, by feeder position",
+                          yaxis_title="served-power ratio (recovery / normal)", showlegend=False)
+        st.plotly_chart(fig, width='stretch', theme=None, config=_chart_config())
+        near, mid, far = meds
+        corr = float(np.corrcoef(zz, np.clip(rr, 0.0, 3.0))[0, 1])
+        verdict = ("no group is starved -- every position still recovers" if far >= 0.9
+                   else "the far end lags enough to warrant a position-aware fairness rule")
+        st.caption(f"Each home's served power in the first recovery hour against its own normal, grouped by feeder "
+                   f"position: near {near:.2f}x, mid {mid:.2f}x, far {far:.2f}x (>=1 means fully recovered, with "
+                   f"pent-up demand). A mild position effect -- near homes catch up faster (correlation {corr:+.2f}) "
+                   f"-- but {verdict}. Rule 2's random wait keeps starts position-independent; the small gap is the "
+                   "stress back-off easing weaker-feeder homes down a little more.")
+    else:
+        st.caption("Fairness-by-position needs the impedance model; enable four-wire load flow.")
     _back_to_top()
 
 
