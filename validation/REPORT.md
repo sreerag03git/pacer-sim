@@ -184,6 +184,51 @@ billing — is **met.**
 
 ---
 
+## V6 — Global sensitivity (Sobol)  → done
+
+The impact tornado (Credibility page) is one-at-a-time and misses interactions.
+V6 is the global complement: a Sobol variance decomposition (SALib, 256 base →
+**2 048 samples × 3 reps = 6 144 Baseline trials**) of the Baseline worst-phase
+**fuse-stress** — peak phase current as a multiple of the fuse rating
+(`worst_phase_peak_pu / fuse_tightness`), the quantity that decides whether the
+restart blows the fuse. Reproduce: `python scripts/validate_sensitivity.py`.
+
+Fuse-stress over the envelope: mean 1.99×, range 0.81–4.00× (blows ≈ 1.5–2×).
+
+| input | S1 | ST | ST 95 % CI |
+|---|---|---|---|
+| transformer kVA | 0.362 | 0.426 | ±0.067 |
+| AC penetration | 0.411 | 0.420 | ±0.078 |
+| fuse tightness | 0.134 | 0.207 | ±0.037 |
+| ambient peak (°C) | 0.002 | 0.042 | ±0.040 |
+| outage length | 0.001 | 0.000 | — |
+| vulnerable share | 0.000 | 0.000 | — |
+
+Reading (emergent, as-is): **transformer kVA and AC penetration dominate and
+nearly tie**; the response is **largely additive** (ΣS1 ≈ 0.91, ~9 % interaction),
+with fuse tightness third and carrying the most interaction (ST/S1 ≈ 1.5).
+**Ambient ≈ 0** on the electrical surge peak — it drives the *thermal* margin
+(V4), not the inrush magnitude — and **vulnerable share = 0** on the Baseline (a
+PACER-only lever, Rule 7). Physical and honest: the surge is set by how much load
+reconnects relative to transformer size, not by temperature. Surfaced in-app with
+S1/ST + CIs, cross-referenced from the impact tornado (a different output).
+
+---
+
+## V7 — WCAG 2.1 contrast audit  → PASS (after fixing 2 colours)
+
+`scripts/validate_accessibility.py` computes the WCAG 2.1 contrast ratio for 13
+key text / UI / data-colour pairs per theme (26 total) against the right
+threshold (4.5:1 text, 3:1 non-text/graphical), verifying the palette comments
+rather than trusting them. It found **2 real failures** in the light theme: the
+amber (cat2, 2.17:1) and teal (cat3, 2.01:1) phase *series* colours were below
+3:1 on white (clause 1.4.11). Darkened to `#C27C10` (3.4:1) and `#2C9A7D`
+(3.5:1) — same hues, light theme only; the trefoil logo (separate hardcoded
+tones) is unchanged. **All 26 pairs now pass.** Keyboard operability is
+Streamlit's native accessible widgets, outside this colour audit.
+
+---
+
 ## Findings / recommendations (for review — no code changed)
 
 1. **V3 fuse wording.** The fuse matches gG only near the ~2× operating point; it
@@ -205,4 +250,40 @@ billing — is **met.**
 
 Nothing above requires tuning any constant. Items 1–2 are wording/comment only;
 item 3 is now implemented (`validate_realhome.py`, calibration only — no engine
-change). All five tracks are surfaced in-app on the Credibility page.
+change). All tracks are surfaced in-app on the Credibility page.
+
+---
+
+## Further validation — done this round, and deferred (honest status)
+
+**Done (each pushed separately):** headline reconciled to "100 % → ~0 %" with the
+0.01 %/30 000-trial number; V3/V5 relabelled for exactly what they validate; full
+fuse curve (2–10×) surfaced in-app; Beacon HMAC made a tested reference
+(`engine/beacon_auth.py`, RFC 2104 / RFC 4231 KAT); V6 Sobol (SALib); V7 WCAG
+contrast audit + fix. Already in place before this round: **tested engine + CI**
+(`.github/workflows/ci.yml`, pytest on every push — green) and **per-node radial
+load-flow** (four-wire Kersting sweep, `engine/loadflow.py` — not single-bus).
+
+**Deferred — needs data, hardware, or a larger build (not faked):**
+
+- **Load-flow benchmark vs OpenDSS / IEEE 13/34/123 feeders.** The engine already
+  solves a per-node unbalanced radial feeder, but it models one specific LV
+  secondary, not a general feeder importer, so it cannot ingest the IEEE test
+  cases directly. A clean benchmark means validating the Kersting backward-forward
+  sweep *kernel* against a published case (or pandapower on a matched radial) with
+  careful model-matching — a focused next piece, not a wording change.
+- **dV/dI estimator under sensor noise (ZMPT101B / ACS712).** Rule 4 sensing lives
+  inside the controller loop (`engine/pacer_core.py`); a noise study needs a clean
+  injection hook into the sensed V/I — an engine change to design carefully
+  (keeping the golden intact), so deferred rather than rushed.
+- **Second CLPU regime — India summer-AC dataset (DOAJ).** The engine is already
+  AC-driven (42 °C restart), so this is a confirmation against that specific
+  dataset; needs the data fetched/parsed.
+- **Time-resolved real profiles (I-BLEND / Pecan Street / REFIT)** to validate the
+  load *shape* (V5 did scale): raw series not on disk (I-BLEND descriptor only;
+  Pecan Street needs an account; REFIT is 20 UK homes).
+- **Measured transformer case (SP Energy Networks, Liverpool Road)** to extend V4
+  beyond the IEC worked step: needs that dataset.
+- **Radio bench (SX126x) and an ML/optimisation contribution (Bu et al.)**: the
+  first needs hardware; the second a trained model + training data — both are new
+  builds, not validations of the current engine.
