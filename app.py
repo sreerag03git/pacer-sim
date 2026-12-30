@@ -239,6 +239,47 @@ def _logo_svg(px: int) -> str:
         '<circle cx="20" cy="20" r="2.6" fill="#fff"/></svg>')
 
 
+# Splash waveform: the worst-phase load (vs rating) from the committed default run,
+# baseline vs PACER-only, over a window around the restart -- derived offline from
+# the engine (scripts/make_waveform) and baked as static SVG so the opening costs
+# nothing. Baseline peaks ~2.3x (pierces the fuse line at y=91.8); PACER stays below.
+_WAVE_BASE_D = ("M10.0,190.0 L18.9,190.0 L27.8,190.0 L36.8,190.0 L45.7,190.0 L54.6,190.0 L63.5,190.0 "
+    "L72.5,190.0 L81.4,190.0 L90.3,190.0 L99.2,170.7 L108.2,33.0 L117.1,80.8 L126.0,91.4 L134.9,94.2 "
+    "L143.8,94.8 L152.8,95.2 L161.7,107.9 L170.6,115.6 L179.5,119.6 L188.5,121.9 L197.4,123.2 L206.3,126.4 "
+    "L215.2,133.8 L224.2,138.1 L233.1,140.8 L242.0,142.4 L250.9,143.5 L259.8,144.2 L268.8,144.8 L277.7,145.3 "
+    "L286.6,145.8 L295.5,146.2 L304.5,146.6 L313.4,146.9 L322.3,147.3 L331.2,147.7 L340.2,148.0 L349.1,148.4 "
+    "L358.0,148.7 L366.9,149.1 L375.8,149.4 L384.8,149.7 L393.7,150.1 L402.6,150.4 L411.5,150.8 L420.5,151.1 "
+    "L429.4,151.4 L438.3,151.8 L447.2,152.1 L456.2,152.4 L465.1,152.7 L474.0,153.0 L482.9,153.3 L491.8,153.7 "
+    "L500.8,154.0 L509.7,154.3 L518.6,154.6 L527.5,154.9 L536.5,155.2 L545.4,155.4 L554.3,155.7 L563.2,156.0 "
+    "L572.2,156.3 L581.1,156.6 L590.0,156.9")
+_WAVE_PAC_D = ("M10.0,190.0 L18.9,190.0 L27.8,190.0 L36.8,190.0 L45.7,190.0 L54.6,190.0 L63.5,190.0 "
+    "L72.5,190.0 L81.4,190.0 L90.3,190.0 L99.2,164.8 L108.2,148.7 L117.1,135.9 L126.0,117.3 L134.9,108.2 "
+    "L143.8,104.4 L152.8,104.2 L161.7,101.0 L170.6,109.8 L179.5,106.9 L188.5,105.7 L197.4,110.1 L206.3,114.6 "
+    "L215.2,111.8 L224.2,104.2 L233.1,115.6 L242.0,114.5 L250.9,109.9 L259.8,113.6 L268.8,113.0 L277.7,113.0 "
+    "L286.6,113.0 L295.5,113.9 L304.5,111.1 L313.4,110.4 L322.3,111.5 L331.2,114.2 L340.2,116.6 L349.1,119.2 "
+    "L358.0,122.6 L366.9,125.4 L375.8,128.0 L384.8,130.5 L393.7,132.2 L402.6,133.4 L411.5,134.3 L420.5,135.0 "
+    "L429.4,135.6 L438.3,136.2 L447.2,136.7 L456.2,137.2 L465.1,137.7 L474.0,138.2 L482.9,138.6 L491.8,139.1 "
+    "L500.8,139.5 L509.7,140.0 L518.6,140.4 L527.5,140.9 L536.5,141.3 L545.4,141.7 L554.3,142.2 L563.2,142.6 "
+    "L572.2,143.0 L581.1,143.4 L590.0,143.8")
+
+
+def _splash_html() -> str:
+    return (
+        '<div class="pacer-splash"><div class="inner">'
+        '<div class="wm">PACER<span class="dot">-</span>Sim</div>'
+        '<svg class="wave" viewBox="0 0 600 200" xmlns="http://www.w3.org/2000/svg" role="img" '
+        'aria-label="Baseline restart surge pierces the fuse limit; PACER stays below it">'
+        '<line class="grid fadein" x1="10" y1="122.3" x2="590" y2="122.3"/>'
+        '<text class="lbl rat fadein" x="588" y="118" text-anchor="end">rating</text>'
+        '<line class="fuse fadein" x1="10" y1="91.8" x2="590" y2="91.8"/>'
+        '<text class="lbl fus fadein" x="588" y="86" text-anchor="end">fuse melts</text>'
+        f'<path class="base" d="{_WAVE_BASE_D}"/>'
+        f'<path class="pac" d="{_WAVE_PAC_D}"/>'
+        '</svg>'
+        '<div class="cap">priming the restart engine&hellip;</div>'
+        '</div></div>')
+
+
 def _render_header(theme: str) -> None:
     st.markdown('<a class="pacer-skip" href="#main-content">Skip to content</a><span id="top"></span>',
                 unsafe_allow_html=True)
@@ -2065,13 +2106,7 @@ def main() -> None:
     # itself out via CSS, so it adds no latency and never re-fires on reruns).
     if not st.session_state.get("booted"):
         st.session_state.booted = True
-        st.markdown(
-            '<div class="pacer-splash">'
-            f'{_logo_svg(72)}'
-            '<div class="wm">PACER<span class="dot">-</span>Sim</div>'
-            '<div class="cap">priming the restart engine&hellip;</div>'
-            '<div class="bar"><i></i></div></div>',
-            unsafe_allow_html=True)
+        st.markdown(_splash_html(), unsafe_allow_html=True)
 
     sb = st.sidebar
     sb.markdown("### Navigate")

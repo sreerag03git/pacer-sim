@@ -265,26 +265,34 @@ div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"]:f
 .pacer-loading .col p { color: var(--muted); font-size: 0.86rem; line-height: 1.5; margin: 0; }
 @media (max-width: 680px) { .pacer-loading .cols { flex-direction: column; gap: 1.1rem; } }
 
-/* First-open splash: a full-viewport branded cover that fades itself out via CSS
-   (Streamlit strips JS, so this is deliberately script-free) while the first page
-   renders underneath it -- the logo settles into balance, the three phases coming
-   into place. Shown once per session; reduced-motion users skip it entirely. */
-/* z-index sits above Streamlit's sidebar (999991) so the cover is full-viewport */
+/* First-open splash: the REAL worst-phase-load waveform from the committed run --
+   the baseline surge piercing the fuse line, PACER calm beneath -- draws itself on
+   via pure CSS/SVG (Streamlit strips JS, so this is deliberately script-free) over
+   the first render, then fades out. The paths are the actual simulation output,
+   baked static so the splash costs nothing at open time. Semantic trio: danger =
+   surge, caution = fuse limit, ok = safe. z-index clears Streamlit's sidebar
+   (999991). Shown once per session; reduced-motion users skip it entirely. */
 .pacer-splash { position: fixed; inset: 0; z-index: 1000000; background: var(--bg);
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.1rem;
-  animation: pacer-splash-out 0.6s ease 1.7s forwards; }
+  display: flex; align-items: center; justify-content: center;
+  animation: pacer-splash-out 0.5s ease 2.25s forwards; }
 @keyframes pacer-splash-out { to { opacity: 0; visibility: hidden; } }
-.pacer-splash .pacer-logo { animation: pacer-settle 1.0s cubic-bezier(.2,.8,.2,1) both; }
-@keyframes pacer-settle { 0% { opacity: 0; transform: rotate(-50deg) scale(0.82); } 70% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+.pacer-splash .inner { display: flex; flex-direction: column; align-items: center; gap: 1.0rem; width: min(560px, 86vw); }
 .pacer-splash .wm { font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif; font-weight: 700;
-  font-size: 2.1rem; letter-spacing: -0.02em; color: var(--text); }
+  font-size: 2.0rem; letter-spacing: -0.02em; color: var(--text); }
 .pacer-splash .wm .dot { color: var(--accent); }
 .pacer-splash .cap { font-family: 'IBM Plex Mono', monospace; font-size: 0.8rem; color: var(--muted); }
-.pacer-splash .bar { width: 190px; height: 3px; background: var(--surface-2); border: 1px solid var(--border);
-  border-radius: var(--radius-pill); overflow: hidden; }
-.pacer-splash .bar i { display: block; height: 100%; width: 0; background: var(--accent);
-  animation: pacer-splash-bar 1.9s ease-out forwards; }
-@keyframes pacer-splash-bar { to { width: 100%; } }
+.pacer-splash svg.wave { width: 100%; height: auto; display: block; }
+.pacer-splash .grid { stroke: var(--border); stroke-width: 1; }
+.pacer-splash .fuse { stroke: var(--caution); stroke-width: 1.4; stroke-dasharray: 5 5; }
+.pacer-splash .lbl { font-size: 11px; font-family: 'IBM Plex Mono', monospace; }
+.pacer-splash .lbl.rat { fill: var(--muted); }
+.pacer-splash .lbl.fus { fill: var(--caution); }
+.pacer-splash .base, .pacer-splash .pac { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.pacer-splash .base { stroke: var(--danger); stroke-dasharray: 794; stroke-dashoffset: 794; animation: pacer-draw 1.05s ease-out 0.35s forwards; }
+.pacer-splash .pac  { stroke: var(--ok); stroke-dasharray: 664; stroke-dashoffset: 664; animation: pacer-draw 1.05s ease-out 1.1s forwards; }
+@keyframes pacer-draw { to { stroke-dashoffset: 0; } }
+.pacer-splash .fadein { opacity: 0; animation: pacer-fade2 0.4s ease 0.1s forwards; }
+@keyframes pacer-fade2 { to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .pacer-splash { display: none; } }
 
 /* Skip + back-to-top */
