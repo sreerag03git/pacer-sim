@@ -1684,8 +1684,19 @@ def _sim_economics(active, theme):
         mode_ch = restorations * (s.blowout_runs / s.n_runs) * s.mean_homes_dark * repair_h
         return max(0.0, base_ch - mode_ch) * counted
 
+    def ch_avoided_range(mode):
+        """Carry the blow-out-rate 95% CI through to a customer-hours range (C17)."""
+        s = mc.stats[mode]
+        def ch(base_rate, mode_rate):
+            b = restorations * base_rate * base.mean_homes_dark * repair_h
+            mm = restorations * mode_rate * s.mean_homes_dark * repair_h
+            return max(0.0, b - mm) * counted
+        return ch(base.blowout_ci.low, s.blowout_ci.high), ch(base.blowout_ci.high, s.blowout_ci.low)
+
     pacer_ch = ch_avoided(ControllerMode.PACER)
     beacon_ch = ch_avoided(ControllerMode.PACER_BEACON)
+    pacer_lo, pacer_hi = ch_avoided_range(ControllerMode.PACER)
+    beacon_lo, beacon_hi = ch_avoided_range(ControllerMode.PACER_BEACON)
     _stat_tiles([
         (f"{beacon_ch:,.0f}", "customer-hours of outage avoided / transformer / summer (PACER+Beacon)", "ok"),
         (f"{pacer_ch:,.0f}", "customer-hours avoided with PACER only", "ok"),
@@ -1694,9 +1705,17 @@ def _sim_economics(active, theme):
     mcl = _mode_colors(theme)
     fig = themed_figure(theme, height=300)
     fig.add_trace(go.Bar(x=[_MODE_LABEL["pacer"], _MODE_LABEL["pacer_beacon"]], y=[pacer_ch, beacon_ch],
-                         marker_color=[mcl["pacer"], mcl["pacer_beacon"]], width=0.5))
-    fig.update_layout(title="Customer-hours of outage avoided per summer", yaxis_title="customer-hours", showlegend=False)
+                         marker_color=[mcl["pacer"], mcl["pacer_beacon"]], width=0.5,
+                         error_y=dict(type="data", symmetric=False,
+                                      array=[max(0.0, pacer_hi - pacer_ch), max(0.0, beacon_hi - beacon_ch)],
+                                      arrayminus=[max(0.0, pacer_ch - pacer_lo), max(0.0, beacon_ch - beacon_lo)])))
+    fig.update_layout(title="Customer-hours of outage avoided per summer (95% CI)",
+                      yaxis_title="customer-hours", showlegend=False)
     st.plotly_chart(fig, width='stretch', theme=None, config=_chart_config())
+    st.caption(f"The error bars carry the blow-out-rate 95% confidence interval through to the impact: PACER+Beacon "
+               f"avoids {beacon_ch:,.0f} customer-hours (CI {beacon_lo:,.0f}-{beacon_hi:,.0f}). The assumption sliders "
+               "above are the larger source of uncertainty -- the point is that the headline is a range, not a single "
+               "number.")
     st.markdown("#### Programme economics (project estimates)")
     _stat_tiles([
         ("Rs 1.6-3.1 lakh", "per transformer capex + Rs 4,500-10,000 / yr", "accent"),
