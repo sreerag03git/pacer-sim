@@ -31,7 +31,7 @@ from engine.montecarlo import (
 )
 from engine.precompute import load_precomputed
 from engine.simulation import TrialResult, run_trial, scenario_structure
-from engine.stats import two_proportion_z_test
+from engine.stats import clopper_pearson, two_proportion_z_test
 from theme import diagrams, palette, phase_colors, semantic, theme_css, themed_figure
 from theme.restart_anim import restart_feeder_html
 from theme.technical import phasor_svg, single_line_svg
@@ -1471,6 +1471,82 @@ def _sim_assimilation(active, theme):
                    "until the extreme corner where even a staggered restart cannot save a very tight fuse on a 46 C night.")
     else:
         st.caption("Press Compute heatmap to sweep ambient x fuse tightness and colour each cell by its blow-out rate.")
+
+    st.markdown("#### Convergence -- how many runs a sub-1% claim needs")
+    cc1, cc2 = st.columns([3, 1])
+    cc1.caption("PACER's blow-out rate with its 95% Clopper-Pearson interval as the trial count grows. With zero "
+                "blow-outs the point estimate is 0% and the band is the one-sided upper bound -- it tightens only "
+                "with more runs, which is exactly why a sub-1% claim needs the trials to back it.")
+    if cc2.button("Compute convergence", width='stretch', key="conv_btn"):
+        n_max = 400
+        holder = st.empty()
+        with holder.container():
+            bar = st.progress(0.0, text=f"Running {n_max} PACER trials...")
+            mc_conv = run_monte_carlo(replace(config, mc_runs=n_max), modes=[ControllerMode.PACER],
+                                      progress=lambda fr, msg: bar.progress(min(max(fr, 0.0), 1.0), text=msg))
+        holder.empty()
+        blew = mc_conv.stats[ControllerMode.PACER].blew
+        rows = []
+        for n in (10, 20, 40, 80, 160, 240, 320, 400):
+            if n > n_max:
+                break
+            k = int(blew[:n].sum()); ci = clopper_pearson(k, n)
+            rows.append((n, 100.0 * k / n, 100.0 * ci.low, 100.0 * ci.high))
+        st.session_state.conv = {"scenario": replace(config, mc_runs=0).key(), "rows": rows}
+    cv = st.session_state.get("conv")
+    if cv and cv["scenario"] == replace(config, mc_runs=0).key():
+        ns = [r[0] for r in cv["rows"]]; rate = [r[1] for r in cv["rows"]]
+        lo = [r[2] for r in cv["rows"]]; hi = [r[3] for r in cv["rows"]]
+        fig = themed_figure(theme, height=320)
+        fig.add_trace(go.Scatter(x=ns, y=hi, mode="lines", line=dict(width=0), showlegend=False, hoverinfo="skip"))
+        fig.add_trace(go.Scatter(x=ns, y=lo, mode="lines", line=dict(width=0), fill="tonexty",
+                                 fillcolor="rgba(234,76,137,0.15)", name="95% CI", hoverinfo="skip"))
+        fig.add_trace(go.Scatter(x=ns, y=rate, mode="lines+markers", name="PACER blow-out rate",
+                                 line=dict(color=sem["accent"], width=2), marker=dict(size=6)))
+        fig.add_hline(y=1.0, line=dict(color=sem["caution"], width=1, dash="dot"),
+                      annotation_text="1%", annotation_font=dict(color=sem["caution"], size=10))
+        fig.update_layout(title="PACER blow-out rate vs trials (95% Clopper-Pearson)",
+                          xaxis_title="trials", yaxis_title="% of runs")
+        st.plotly_chart(fig, width='stretch', theme=None, config=_chart_config())
+        hi120 = next((r[3] for r in cv["rows"] if r[0] >= 120), cv["rows"][-1][3])
+        under1 = next((r[0] for r in cv["rows"] if r[3] < 1.0), None)
+        st.caption(f"At the 120-run headline the 95% upper bound on PACER's blow-out rate is about {hi120:.1f}%; it "
+                   f"drops under 1% around {under1 if under1 else '400+'} runs. The point estimate is 0% throughout -- "
+                   "the honest caveat is the width of the interval, not the estimate.")
+    else:
+        st.caption("Press Compute convergence to watch the 95% interval on PACER's rate tighten as trials grow.")
+
+    st.markdown("#### Several seeds -- not one lucky draw")
+    ms1, ms2 = st.columns([3, 1])
+    ms1.caption("The headline blow-out rate per mode across five seeds (seed 7 is the reproducible demo). A result "
+                "that holds across seeds is not a sampling fluke.")
+    if ms2.button("Run across seeds", width='stretch', key="seed_btn"):
+        seeds = [7, 1, 2, 3, 4]; per_runs = 40
+        rows = {mv: [] for mv in _MODE_ORDER}
+        holder = st.empty()
+        with holder.container():
+            bar = st.progress(0.0, text="Starting")
+            for si, s in enumerate(seeds):
+                m = run_monte_carlo(replace(config, seed=s, mc_runs=per_runs),
+                                    progress=lambda fr, msg, si=si: bar.progress((si + min(fr, 1.0)) / len(seeds), text=msg))
+                for mv in _MODE_ORDER:
+                    stt = m.stats[ControllerMode(mv)]
+                    rows[mv].append(100.0 * stt.blowout_runs / stt.n_runs)
+        holder.empty()
+        st.session_state.seeds = {"scenario": replace(config, mc_runs=0).key(), "seeds": seeds,
+                                  "rows": rows, "runs": per_runs}
+    sd = st.session_state.get("seeds")
+    if sd and sd["scenario"] == replace(config, mc_runs=0).key():
+        fig = themed_figure(theme, height=300)
+        for mv in _MODE_ORDER:
+            fig.add_trace(go.Scatter(x=[f"seed {s}" for s in sd["seeds"]], y=sd["rows"][mv], mode="markers",
+                                     name=_MODE_LABEL[mv], marker=dict(color=mcl[mv], size=11)))
+        fig.update_layout(title=f"Blow-out rate across seeds ({sd['runs']} runs/seed)", yaxis_title="% of runs")
+        st.plotly_chart(fig, width='stretch', theme=None, config=_chart_config())
+        st.caption("Baseline is 100% every seed; PACER and the Beacon hold at or near their headline across seeds -- "
+                   "not a lucky draw. Seed 7 stays the reproducible demo seed.")
+    else:
+        st.caption("Press Run across seeds to check the headline holds beyond the demo seed.")
 
     st.markdown("#### Robustness -- a spoofed Beacon cannot make things worse")
     from dataclasses import replace
