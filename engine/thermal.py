@@ -87,7 +87,7 @@ class IECThermalParams:
     k22: float = 2.0  # thermal model constant
     tau_o: float = 180.0  # oil time constant (min)
     tau_w: float = 4.0  # winding time constant (min)
-    hot_spot_reference_c: float = 98.0  # reference hot-spot for ageing (thermally upgraded paper)
+    hot_spot_reference_c: float = 98.0  # reference hot-spot for ageing (IEC 60076-7 eq (1), non-thermally-upgraded paper)
     ageing_halving_k: float = 6.0  # +6 K doubles the ageing rate (IEC)
 
 
