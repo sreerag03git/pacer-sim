@@ -266,8 +266,14 @@ div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"]:f
 @media (max-width: 680px) { .pacer-humanband { flex-direction: column; align-items: flex-start; gap: 1rem; }
   .pacer-humanband .art { width: 100%; max-width: 320px; } }
 
-.pacer-foot { color: var(--muted); font-size: 0.76rem; margin-top: 2.2rem; padding-top: 0.9rem;
-  font-family: 'IBM Plex Mono', monospace; border-top: 1px solid var(--border); }
+/* Section-break waveform -- the fingerprint motif reused as a faint rule */
+.pacer-wavediv { width: 100%; margin: 1.1rem 0; line-height: 0; }
+.pacer-wavediv svg { width: 100%; height: 12px; display: block; }
+.pacer-wavediv path { fill: none; stroke: var(--border); stroke-width: 1.3; stroke-linecap: round;
+  stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+
+.pacer-foot { color: var(--muted); font-size: 0.76rem; margin-top: 0.4rem;
+  font-family: 'IBM Plex Mono', monospace; }
 
 /* Opening loading splash (shown while the analysis runs on first open) */
 .pacer-loading { text-align: center; padding: 3rem 1rem 1.4rem; }

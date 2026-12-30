@@ -291,6 +291,16 @@ def _fingerprint_svg() -> str:
         '</svg></div>')
 
 
+def _wave_divider() -> str:
+    # The same fingerprint waveform reused as a faint section rule (border colour,
+    # not accent), so section breaks carry the motif instead of a plain line.
+    return (
+        '<div class="pacer-wavediv" aria-hidden="true">'
+        '<svg viewBox="0 0 1200 16" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">'
+        '<path d="M0,10 L360,10 L402,3 L430,12.5 L470,7.5 L512,10.8 L556,8.8 L610,9.8 L680,9.3 L1200,9.4"/>'
+        '</svg></div>')
+
+
 def _human_beat_band() -> str:
     # The equity beat as a full-width moment, not a chip: two homes sharing one
     # fuse (one with an AC, one without), both lit warm-amber again -- the home
@@ -357,6 +367,7 @@ def _render_header(theme: str) -> None:
 def _footer(active: dict | None) -> None:
     ran = active["ts"].strftime("%Y-%m-%d %H:%M:%S") if active else "no simulation run yet"
     st.markdown(
+        _wave_divider() +
         f'<div class="pacer-foot">PACER-Sim v{APP_VERSION} &middot; build {BUILD_DATE} &middot; '
         f'Team PACERS &middot; Challenge 03 (Grid Reliability) &middot; last simulation {ran} &middot; '
         f'simulated results, openly reproducible.</div>', unsafe_allow_html=True)
@@ -2160,7 +2171,7 @@ def main() -> None:
     sb = st.sidebar
     sb.markdown("### Navigate")
     area = sb.radio("Section", _AREAS, key="section", label_visibility="collapsed")
-    sb.markdown("---")
+    sb.markdown(_wave_divider(), unsafe_allow_html=True)
 
     run_clicked = hp_clicked = False
     if area == "Simulator":
