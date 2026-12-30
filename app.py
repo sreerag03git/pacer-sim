@@ -2061,6 +2061,18 @@ def main() -> None:
     if st.session_state.mobile:
         st.markdown(_MOBILE_CSS, unsafe_allow_html=True)
 
+    # First open of the session: a branded cover over the first render (fades
+    # itself out via CSS, so it adds no latency and never re-fires on reruns).
+    if not st.session_state.get("booted"):
+        st.session_state.booted = True
+        st.markdown(
+            '<div class="pacer-splash">'
+            f'{_logo_svg(72)}'
+            '<div class="wm">PACER<span class="dot">-</span>Sim</div>'
+            '<div class="cap">priming the restart engine&hellip;</div>'
+            '<div class="bar"><i></i></div></div>',
+            unsafe_allow_html=True)
+
     sb = st.sidebar
     sb.markdown("### Navigate")
     area = sb.radio("Section", _AREAS, key="section", label_visibility="collapsed")
