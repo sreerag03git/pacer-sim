@@ -1449,7 +1449,7 @@ def _sim_assimilation(active, theme):
         holder.empty()
         blew = mc_conv.stats[ControllerMode.PACER].blew
         rows = []
-        for n in (10, 20, 40, 80, 160, 240, 320, 400):
+        for n in (10, 20, 40, 80, 120, 160, 240, 320, 400):  # 120 is the headline count -> caption reads it exactly
             if n > n_max:
                 break
             k = int(blew[:n].sum()); ci = clopper_pearson(k, n)
