@@ -27,7 +27,7 @@ from engine.montecarlo import (
     run_monte_carlo,
     run_sweep,
 )
-from engine.precompute import load_precomputed
+from engine.precompute import DEFAULT_DEMO, load_precomputed
 from engine.simulation import TrialResult, run_trial, scenario_structure
 from engine.stats import clopper_pearson, two_proportion_z_test
 from theme import diagrams, palette, phase_colors, semantic, theme_css, themed_figure
@@ -179,7 +179,7 @@ def _init_state() -> None:
     st.session_state.setdefault("theme", "light")
     st.session_state.setdefault("active", None)
     st.session_state.setdefault("confirm_reset", False)
-    st.session_state.setdefault("section", "Highlights")
+    st.session_state.setdefault("section", "Walkthrough")
     st.session_state.setdefault("ledger", [])
     st.session_state.setdefault("sim_trial", 0)
     st.session_state.setdefault("sweep", None)
@@ -1824,6 +1824,11 @@ def _page_walkthrough() -> None:
         b = mc.stats[ControllerMode.BASELINE]
         st.markdown(f"Across **{mc.n_runs} randomised restarts**, the uncontrolled baseline blows the fuse in "
                     f"**{b.blowout_runs}/{b.n_runs} ({b.blowout_runs / b.n_runs * 100:.0f}%)** -- a 2-hour cut becomes a longer blackout.")
+        st.markdown(
+            '<div class="pacer-card"><p style="margin:0">And a blown fuse doesn\'t pick fairly. The homes with '
+            '<b>no air-conditioner</b> -- who added nothing to the surge -- sit in the dark just the same: no fan in '
+            'the heat, no charge on the phone, no recourse. PACER keeps the <b>whole feeder</b> alive, not only the '
+            'households that drove the spike.</p></div>', unsafe_allow_html=True)
     elif step == 2:
         st.markdown("## 3 &middot; PACER staggers and softens it")
         st.plotly_chart(_overlay(theme, trials, lambda tr: tr.phase_load_pu.max(axis=1),
@@ -1867,7 +1872,7 @@ def _page_walkthrough() -> None:
     _back_to_top()
 
 
-_AREAS = ["Highlights", "Walkthrough", "Simulator", "Problem & solution", "Impact & case", "Delivery", "Credibility", "Team & about"]
+_AREAS = ["Walkthrough", "Highlights", "Simulator", "Problem & solution", "Impact & case", "Delivery", "Credibility", "Team & about"]
 def _beacon_marginal(pac, bea):
     """Marginal blow-out reduction PACER-Core -> Beacon, with a 95% Wald CI and the
     pooled two-proportion p-value."""
@@ -1999,6 +2004,8 @@ def main() -> None:
     if area == "Simulator":
         config, run_clicked, hp_clicked = _sidebar_scenario(sb)
     else:
+        if st.session_state.active is None:
+            _do_run(DEFAULT_DEMO, allow_precomputed=True)  # land every non-Simulator page on the committed run
         config = st.session_state.active["config"] if st.session_state.active else Config()
 
     _render_header(config, theme)
