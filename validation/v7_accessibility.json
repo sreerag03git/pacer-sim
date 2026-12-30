@@ -1,0 +1,194 @@
+{
+  "standard": "WCAG 2.1 AA (1.4.3 text, 1.4.11 non-text)",
+  "pairs_checked": 26,
+  "failures": 0,
+  "all_pass": true,
+  "themes": {
+    "light": [
+      {
+        "pair": "text on bg",
+        "what": "body text on page",
+        "ratio": 16.57,
+        "threshold": 4.5,
+        "pass": true
+      },
+      {
+        "pair": "text on surface",
+        "what": "body text on card",
+        "ratio": 17.74,
+        "threshold": 4.5,
+        "pass": true
+      },
+      {
+        "pair": "muted on surface",
+        "what": "secondary text on card",
+        "ratio": 5.71,
+        "threshold": 4.5,
+        "pass": true
+      },
+      {
+        "pair": "muted on bg",
+        "what": "secondary text on page",
+        "ratio": 5.33,
+        "threshold": 4.5,
+        "pass": true
+      },
+      {
+        "pair": "accent_ink on surface",
+        "what": "accent text on card",
+        "ratio": 7.04,
+        "threshold": 4.5,
+        "pass": true
+      },
+      {
+        "pair": "danger on surface",
+        "what": "danger text on card",
+        "ratio": 5.44,
+        "threshold": 4.5,
+        "pass": true
+      },
+      {
+        "pair": "ok on surface",
+        "what": "ok text on card",
+        "ratio": 5.42,
+        "threshold": 4.5,
+        "pass": true
+      },
+      {
+        "pair": "cta_fg on cta_bg",
+        "what": "primary button label",
+        "ratio": 17.74,
+        "threshold": 4.5,
+        "pass": true
+      },
+      {
+        "pair": "caution on surface",
+        "what": "caution (large/graphical) on card",
+        "ratio": 4.18,
+        "threshold": 3.0,
+        "pass": true
+      },
+      {
+        "pair": "accent on bg",
+        "what": "accent affordance/fill vs page",
+        "ratio": 5.8,
+        "threshold": 3.0,
+        "pass": true
+      },
+      {
+        "pair": "cat1 on surface",
+        "what": "R-phase series on card",
+        "ratio": 3.93,
+        "threshold": 3.0,
+        "pass": true
+      },
+      {
+        "pair": "cat2 on surface",
+        "what": "Y-phase series on card",
+        "ratio": 3.4,
+        "threshold": 3.0,
+        "pass": true
+      },
+      {
+        "pair": "cat3 on surface",
+        "what": "B-phase series on card",
+        "ratio": 3.49,
+        "threshold": 3.0,
+        "pass": true
+      }
+    ],
+    "dark": [
+      {
+        "pair": "text on bg",
+        "what": "body text on page",
+        "ratio": 13.59,
+        "threshold": 4.5,
+        "pass": true
+      },
+      {
+        "pair": "text on surface",
+        "what": "body text on card",
+        "ratio": 12.33,
+        "threshold": 4.5,
+        "pass": true
+      },
+      {
+        "pair": "muted on surface",
+        "what": "secondary text on card",
+        "ratio": 4.72,
+        "threshold": 4.5,
+        "pass": true
+      },
+      {
+        "pair": "muted on bg",
+        "what": "secondary text on page",
+        "ratio": 5.2,
+        "threshold": 4.5,
+        "pass": true
+      },
+      {
+        "pair": "accent_ink on surface",
+        "what": "accent text on card",
+        "ratio": 8.97,
+        "threshold": 4.5,
+        "pass": true
+      },
+      {
+        "pair": "danger on surface",
+        "what": "danger text on card",
+        "ratio": 4.9,
+        "threshold": 4.5,
+        "pass": true
+      },
+      {
+        "pair": "ok on surface",
+        "what": "ok text on card",
+        "ratio": 5.95,
+        "threshold": 4.5,
+        "pass": true
+      },
+      {
+        "pair": "cta_fg on cta_bg",
+        "what": "primary button label",
+        "ratio": 8.6,
+        "threshold": 4.5,
+        "pass": true
+      },
+      {
+        "pair": "caution on surface",
+        "what": "caution (large/graphical) on card",
+        "ratio": 6.94,
+        "threshold": 3.0,
+        "pass": true
+      },
+      {
+        "pair": "accent on bg",
+        "what": "accent affordance/fill vs page",
+        "ratio": 7.93,
+        "threshold": 3.0,
+        "pass": true
+      },
+      {
+        "pair": "cat1 on surface",
+        "what": "R-phase series on card",
+        "ratio": 5.09,
+        "threshold": 3.0,
+        "pass": true
+      },
+      {
+        "pair": "cat2 on surface",
+        "what": "Y-phase series on card",
+        "ratio": 8.18,
+        "threshold": 3.0,
+        "pass": true
+      },
+      {
+        "pair": "cat3 on surface",
+        "what": "B-phase series on card",
+        "ratio": 8.06,
+        "threshold": 3.0,
+        "pass": true
+      }
+    ]
+  }
+}

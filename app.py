@@ -2072,6 +2072,11 @@ def _render_validation(theme: str) -> None:
         'calibrates per-home scale against SPDCL billing; the restoration transient itself is validated in V2. I-BLEND raw '
         'time-series was not available for a direct overlay.</li>'
         '</ul></div>', unsafe_allow_html=True)
+    v7 = _load_validation("v7_accessibility.json")
+    if v7:
+        verdict = "all pass" if v7.get("all_pass") else f"{v7.get('failures')} fail"
+        st.caption(f"Accessibility: {v7['pairs_checked']} colour-contrast pairs across both themes checked against "
+                   f"{v7['standard']} -- {verdict} (scripts/validate_accessibility.py).")
     st.divider()
 
 

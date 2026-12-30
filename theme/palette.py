@@ -43,10 +43,12 @@ PALETTES: dict[str, dict[str, str]] = {
         "shadow_sm": "0 1px 2px rgba(23,27,35,0.05)",
         "shadow_inset": "none",
         "shadow_inset_sm": "none",
-        # restrained categorical sequence; first three are the three phases
+        # restrained categorical sequence; first three are the three phases.
+        # Amber/teal darkened from #EF9F27/#5DCAA5 to clear WCAG 1.4.11 3:1 on
+        # white as data-series colours (scripts/validate_accessibility.py).
         "cat1": "#E24B4A",  # R phase -- red
-        "cat2": "#EF9F27",  # Y phase -- amber
-        "cat3": "#5DCAA5",  # B phase -- teal
+        "cat2": "#C27C10",  # Y phase -- amber (3.4:1 on white)
+        "cat3": "#2C9A7D",  # B phase -- teal (3.5:1 on white)
         "cat4": "#6B7791",  # slate
         "cat5": "#B06A66",  # muted terracotta
     },
