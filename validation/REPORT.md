@@ -162,9 +162,10 @@ median 1.04 kW and p90 3.41 kW) — a typical **urban, AC-owning** home, which i
 exactly the feeder the scenario models (60 % AC penetration). The evening draw
 (0.64 kW) is ~3.7× the post-monsoon 24 h-average (0.17 kW): the expected
 amplification for a 42 °C peak-summer evening dominated by AC vs a mild Sep–Nov
-billing month. Scale is **realistic, not inflated** — conservative on energy.
-(Correction to the earlier source-map estimate of ~2.5 kW / 180 kWh: that was an
-urban sample; the authoritative 26.77 M-service pooled figure is 1.57 kW / 124 kWh.)
+billing month. Scale is **realistic, not inflated** (the engine simulates a 9 h
+evening, so it is not compared on monthly energy). (Correction to the earlier
+source-map estimate of ~2.5 kW / 180 kWh: that was an urban sample; the
+authoritative 26.77 M-service pooled figure is 1.57 kW / 124 kWh.)
 
 **Diurnal context:** the All-India national curve (load factor 0.91,
 evening-peak/mean 1.05) confirms the evening-peak window the scenario targets, but
