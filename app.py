@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import hashlib
+import json
 import time
 from dataclasses import replace
 from pathlib import Path
@@ -1902,9 +1903,124 @@ def _tornado_chart(theme):
     return fig
 
 
+_VDIR = Path(__file__).resolve().parent / "validation"
+
+
+def _load_validation(name: str):
+    try:
+        return json.loads((_VDIR / name).read_text(encoding="utf-8"))
+    except Exception:
+        return None
+
+
+def _validation_convergence_chart(v1, theme):
+    """PACER / Beacon blow-out rate + 95% CI vs cumulative trials (Baseline is 100%
+    at every n, off-scale). Shows the headline converging as trials accumulate."""
+    sem = semantic(theme)
+    line = {"pacer": "#3B6D11", "pacer_beacon": "#317568"}
+    fill = {"pacer": "rgba(59,109,17,0.13)", "pacer_beacon": "rgba(49,117,104,0.13)"}
+    lab = {"pacer": "PACER only", "pacer_beacon": "PACER + Beacon"}
+    fig = themed_figure(theme, height=340)
+    for mv in ("pacer", "pacer_beacon"):
+        c = v1["modes"].get(mv, {}).get("convergence")
+        if not c:
+            continue
+        n = c["n"]
+        hi = [100 * x for x in c["ci_high"]]
+        lo = [100 * x for x in c["ci_low"]]
+        fig.add_trace(go.Scatter(x=n + n[::-1], y=hi + lo[::-1], fill="toself",
+                                 fillcolor=fill[mv], line=dict(width=0), hoverinfo="skip", showlegend=False))
+        fig.add_trace(go.Scatter(x=n, y=[100 * x for x in c["rate"]], name=lab[mv],
+                                 line=dict(color=line[mv], width=2)))
+    fig.add_hline(y=1.0, line=dict(color=sem["caution"], width=1, dash="dot"),
+                  annotation_text="1% reference", annotation_position="top left")
+    fig.update_xaxes(type="log", title="cumulative trials (10 seeds pooled)")
+    fig.update_yaxes(title="blow-out rate (%)", range=[0, 1.5])
+    fig.update_layout(title="Convergence - Baseline is 100% at every n (off-scale)")
+    return fig
+
+
+def _validation_calibration_chart(v5, theme):
+    """Per-home load: model installed/evening draw against real SPDCL sanctioned /
+    24h-average, with the real p10-p90 sanctioned band."""
+    s, m = v5["spdcl"], v5["model"]
+    anchors = [("SPDCL sanctioned<br>(real mean)", s["pooled_kw_per_home"], "#C0373E"),
+               ("Model<br>installed", m["installed_kw_per_home"], "#3B6D11"),
+               ("Model evening<br>draw (42 C)", m["evening_kw_per_home"], "#EF9F27"),
+               ("SPDCL 24h-avg<br>(Sep-Nov)", v5["spdcl_24h_avg_kw_per_home"], "#5DCAA5")]
+    fig = themed_figure(theme, height=340)
+    p = s["kw_per_home_pctl"]
+    fig.add_hrect(y0=p["10"], y1=p["90"], fillcolor="rgba(192,55,62,0.07)", line_width=0,
+                  annotation_text="real p10-p90", annotation_position="right")
+    fig.add_trace(go.Bar(x=[a[0] for a in anchors], y=[a[1] for a in anchors],
+                         marker_color=[a[2] for a in anchors], showlegend=False,
+                         text=[f"{a[1]:.2f}" for a in anchors], textposition="outside"))
+    fig.update_yaxes(title="kW / home")
+    fig.update_layout(title=f"Per-home load vs SPDCL ({s['total_services']:,} services)")
+    return fig
+
+
+def _render_validation(theme: str) -> None:
+    v1, v2, v3, v4, v5 = (_load_validation(f"v{i}_results.json") for i in (1, 2, 3, 4, 5))
+    st.markdown("#### Validation against measured data & standards (V1-V5)")
+    st.caption("Every physics claim checked against measured data or the cited standard -- results are emergent and "
+               "reported as-is (the deck figures are a sanity check, never a fit target). Full method, citations and "
+               "plots are in the repo's validation/ folder; reproduce with scripts/validate_*.py.")
+    rows = []
+    if v1:
+        md, N = v1["modes"], len(v1["seeds"]) * v1["trials_per_seed"] * 3
+        rows.append(("V1 - Monte-Carlo statistics", f"{len(v1['seeds'])} seeds x {v1['trials_per_seed']} x 3 = {N:,} trials",
+                     f"Baseline {md['baseline']['pooled_rate']*100:.1f}% / PACER {md['pacer']['pooled_rate']*100:.3f}% / "
+                     f"Beacon {md['pacer_beacon']['pooled_rate']*100:.3f}%", "stable across seeds, tight CIs"))
+    if v2:
+        a, tau, bd = v2["worst_phase"]["a_pertrial_mean"], v2["worst_phase"]["decay"]["tau1"], v2["measured_a_band"]
+        rows.append(("V2 - Restart surge (CLPU)", "50+ measured CLPU events (survey; energies; 1810)",
+                     f"overshoot a={a:.2f} (measured {bd[0]}-{bd[1]}); fast decay {tau:.1f} min", "in band"))
+    if v3:
+        r2 = next((r for r in v3["rows"] if abs(r["mult"] - 2.0) < 1e-6), None)
+        rows.append(("V3 - Fuse", "IEC 60269 gG (Siemens 3NA30 datasheet)",
+                     f"{r2['model_s']:.0f} s at 2x In (datasheet {r2['ref_lo']:.0f}-{r2['ref_hi']:.0f} s)" if r2 else "see report",
+                     "matches at the ~2x operating point"))
+    if v4:
+        rows.append(("V4 - Transformer thermal", "IEC 60076-7 Annex C worked step",
+                     f"{v4['annex_c']['max_err']:.3f} C vs the standard's hand calculation", "reproduces the standard"))
+    if v5:
+        m, s = v5["model"], v5["spdcl"]
+        rows.append(("V5 - Per-home load scale", f"SPDCL {s['total_services']:,} real domestic services",
+                     f"{m['installed_kw_per_home']:.2f} kW/home installed (real median {s['kw_per_home_pctl']['50']:.2f}, "
+                     f"p90 {s['kw_per_home_pctl']['90']:.2f} kW)", "realistic urban home"))
+    if rows:
+        st.table(pd.DataFrame(rows, columns=["Track", "Checked against", "Model result", "Verdict"]))
+    else:
+        st.caption("Run scripts/validate_*.py to populate these results.")
+
+    vc1, vc2 = st.columns(2)
+    if v1:
+        with vc1:
+            st.plotly_chart(_validation_convergence_chart(v1, theme), width='stretch', theme=None, config=_chart_config())
+    if v5:
+        with vc2:
+            st.plotly_chart(_validation_calibration_chart(v5, theme), width='stretch', theme=None, config=_chart_config())
+
+    st.markdown(
+        '<div class="pacer-card"><b>Honest scope (what these checks do and do not claim)</b><ul>'
+        '<li><b>V3 fuse</b> is a first-order surrogate matched to the gG envelope near the ~2x operating point where restart '
+        'blow-outs occur; it runs too slow above 3x In (the short-circuit region is carried by the separate I&sup2;t inrush '
+        'path) and does not trip at the 1.6x In conventional point.</li>'
+        '<li><b>V1</b>: the Beacon shows no fewer blow-outs than PACER-only (9 vs 1 in 10,000) -- its value is per-phase '
+        'telemetry and fairness, not a lower fuse-blow rate.</li>'
+        '<li><b>V5</b>: a true &ge;200-home 1-min real-profile swap is not feasible from the supplied data, so this '
+        'calibrates per-home scale against SPDCL billing; the restoration transient itself is validated in V2. I-BLEND raw '
+        'time-series was not available for a direct overlay.</li>'
+        '</ul></div>', unsafe_allow_html=True)
+    st.divider()
+
+
 def _page_credibility() -> None:
     theme = st.session_state.theme
     _kicker("Credibility & export -- reproduce the deck, register every assumption, ship the hardware")
+
+    _render_validation(theme)
 
     st.markdown("#### Reproduce a deck figure")
     pick = st.selectbox("Deck slide-9 scenario", list(_DECK_REPRO.keys()), key="repro_pick")

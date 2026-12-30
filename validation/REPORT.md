@@ -8,8 +8,9 @@ as-is. The byte-identical golden regression (`test_golden.py`) is untouched —
 nothing numerical in the engine was changed for this validation.
 
 Reproduce: `python scripts/validate_statistics.py` (V1), `validate_surge.py`
-(V2), `validate_fuse.py` (V3), `validate_thermal.py` (V4). Raw outputs and plots
-are in this folder (`v*_results.json`, `v*_*.html`).
+(V2), `validate_fuse.py` (V3), `validate_thermal.py` (V4), `validate_realhome.py`
+(V5). Raw outputs and plots are in this folder (`v*_results.json`, `v*_*.html`).
+All five tracks are also surfaced in the app (Credibility page).
 
 Scenario under test (V1/V2): `DEFAULT_DEMO` — four-wire load flow + motor inrush
 + IEC 60269 gG fuse, 200 homes / 160 kVA / 42 °C / 120-min outage, seed 7.
@@ -134,22 +135,51 @@ justified.
 
 ---
 
-## V5 — Real-home load validation  → NOT feasible as specified; calibrate/validate instead
+## V5 — Real-home load calibration  → done (calibration PASS); full swap not feasible
 
-A true drop-in swap (replace the synthetic 200-home pool with a real ≥200-home,
-1-min, pre-outage-state pool) is **not achievable from the supplied datasets.**
-None has ≥200 distinct homes at ≤1-min with per-home series: REFIT = 20 UK homes
-(8-s, good appliance detail but wrong geography), I-BLEND = 7 Indian *campus
-buildings* (1-min, real outages, but not dwellings), SPDCL = billing-only
-(monthly kWh, ~2–2.5 kW/home — aggregate scale only), IITK/All-India = single
-aggregate curves. Reaching 200 means replicating, which re-introduces synthesis.
+**Full swap (replace the synthetic 200-home pool with a real ≥200-home, 1-min,
+pre-outage-state pool): not achievable from the supplied datasets.** None has
+≥200 distinct homes at ≤1-min with per-home series: REFIT = 20 UK homes (8-s,
+good appliance detail but wrong geography), I-BLEND = 7 Indian *campus buildings*
+(1-min, real outages, but not dwellings), SPDCL = billing-only, IITK/All-India =
+single aggregate curves. Reaching 200 means replicating, which re-introduces
+synthesis — contrary to "don't fit to 200/25/1". So, as recommended, the real
+data **calibrates and validates the per-home scale** instead of replacing the
+generator.
 
-Recommended (consistent with "don't fit to 200/25/1"): **keep the synthetic
-generator; use the real data to calibrate and validate, not replace** — SPDCL to
-ground per-home average load (~2–2.5 kW, ~150–180 kWh/month), REFIT for appliance
-duty/diversity realism, I-BLEND to validate the 1-min aggregate restoration
-transient and voltage sag against real Indian outages. This is a scoping finding,
-not a numeric result; the full swap needs data that isn't in hand.
+**Calibration vs SPDCL domestic billing** (`validate_realhome.py`; Telangana
+SPDCL, 3 months Sep–Nov 2026, **26.77 M domestic services** pooled):
+
+| Quantity | Real SPDCL | Model (200 homes / 160 kVA, 42 °C) |
+|---|---|---|
+| Per-home monthly energy | **124 kWh/mo** (= 0.172 kW 24 h-avg) | — (engine is a 9 h evening scenario, not 24 h) |
+| Per-home sanctioned / installed load | **1.57 kW** mean (p10/50/90 = 0.31 / 1.04 / 3.41) | **1.63 kW** installed |
+| Per-home evening draw | — | **0.64 kW** (pre-outage 0.89 pu) |
+
+The model's per-home installed capacity (1.63 kW) sits just above the state-wide
+pooled mean (1.57 kW) and squarely **inside** the real distribution (between the
+median 1.04 kW and p90 3.41 kW) — a typical **urban, AC-owning** home, which is
+exactly the feeder the scenario models (60 % AC penetration). The evening draw
+(0.64 kW) is ~3.7× the post-monsoon 24 h-average (0.17 kW): the expected
+amplification for a 42 °C peak-summer evening dominated by AC vs a mild Sep–Nov
+billing month. Scale is **realistic, not inflated** — conservative on energy.
+(Correction to the earlier source-map estimate of ~2.5 kW / 180 kWh: that was an
+urban sample; the authoritative 26.77 M-service pooled figure is 1.57 kW / 124 kWh.)
+
+**Diurnal context:** the All-India national curve (load factor 0.91,
+evening-peak/mean 1.05) confirms the evening-peak window the scenario targets, but
+a national aggregate is a poor *residential* shape proxy (industrial base load
+flattens it), so it is used as context only, not a per-home fit.
+
+**Restoration transient:** validated separately in **V2** against 50+ measured
+CLPU events (overshoot a=1.24 in band, fast decay 8.3 min). **I-BLEND** raw
+time-series is not on disk (only its descriptor PDF), so no direct I-BLEND overlay
+was done; its phenomenon (post-outage CLPU on a real Indian feeder) is covered by
+the V2 measured-event bands.
+
+Acceptance: the MC rates are V1's (unchanged — the generator was not replaced, by
+design). The *feasible* V5 acceptance — per-home scale consistent with real
+billing — is **met.**
 
 ---
 
@@ -165,9 +195,13 @@ not a numeric result; the full swap needs data that isn't in hand.
    (normal) paper (upgraded = 110 °C / Arrhenius). The number and formula are
    correct IEC eq (1) for normal paper — **only the comment is mislabelled.**
    One-line fix; ageing is outside the validated top-oil/hot-spot equations.
-3. **V5 scope.** If the deck claims a "real-home-validated" rate, that claim is
-   not supported by the supplied data; the defensible claim is "synthetic
-   generator calibrated to measured aggregate scale, restoration transient
-   validated against real outage data (I-BLEND)."
+3. **V5 scope (resolved).** The defensible claim is "synthetic generator
+   calibrated to real SPDCL domestic scale (1.63 kW/home installed vs 1.57 kW
+   real pooled mean, inside the real distribution), restoration transient
+   validated against 50+ measured CLPU events (V2)." A "real-home-validated rate"
+   from a ≥200-home 1-min swap is **not** supported by the supplied data and is
+   not claimed.
 
-Nothing above requires tuning any constant. Items 1–2 are wording/comment only.
+Nothing above requires tuning any constant. Items 1–2 are wording/comment only;
+item 3 is now implemented (`validate_realhome.py`, calibration only — no engine
+change). All five tracks are surfaced in-app on the Credibility page.
