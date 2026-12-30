@@ -76,7 +76,10 @@ def solve_feeder(
     z_seg_n = np.asarray(z_seg_n, dtype=complex)
     p0 = np.asarray(p0_w, dtype=float)
     q0 = np.asarray(q0_var, dtype=float)
+    np_exp = np.asarray(np_exp, dtype=float)  # constant across sweeps -- hoist the cast
+    nq_exp = np.asarray(nq_exp, dtype=float)
     masks = [hp == p for p in range(3)]
+    idx = np.arange(n)
 
     v_home = vsrc[hp].astype(complex)  # flat start at the source phasors
     tol_v = tol * v_ln
@@ -84,24 +87,30 @@ def solve_feeder(
     converged = False
     for it in range(1, max_iter + 1):
         frac = np.where(np.abs(v_home) > 1e-6, np.abs(v_home) / v_ln, 1.0)
-        p = p0 * frac ** np.asarray(np_exp, dtype=float)
-        q = q0 * frac ** np.asarray(nq_exp, dtype=float)
+        p = p0 * frac ** np_exp
+        q = q0 * frac ** nq_exp
         i_inj = np.conj((p + 1j * q) / v_home)  # load current drawn by each home (A)
 
-        # backward sweep: conductor current in each segment = downstream injection sum
-        i_ph_seg = np.zeros((3, n), dtype=complex)
-        for ph in range(3):
-            ip = np.where(masks[ph], i_inj, 0.0)
-            i_ph_seg[ph] = np.cumsum(ip[::-1])[::-1]
+        # backward sweep: segment current = reverse-cumulative downstream injection.
+        # Scatter each home's injection into its phase row, then one cumsum over all
+        # three phases at once (row ph holds that phase's injections, 0 elsewhere) --
+        # identical arithmetic to the per-phase loop, far fewer numpy dispatches.
+        ip_all = np.zeros((3, n), dtype=complex)
+        ip_all[hp, idx] = i_inj
+        i_ph_seg = np.cumsum(ip_all[:, ::-1], axis=1)[:, ::-1]
         i_n_seg = -i_ph_seg.sum(axis=0)
         i_ph_src = i_ph_seg[:, 0].copy()
         i_n_src = i_n_seg[0]
 
-        # forward sweep: conductor & neutral potentials, then L-N home voltage
-        v_new = np.empty(n, dtype=complex)
+        # forward sweep: conductor & neutral potentials, then L-N home voltage. One
+        # 2D cumsum does all three phase conductor drops at once; the per-phase source
+        # term and the masked write stay exactly as the scalar reference (broadcasting
+        # the source term would shift it by 1 ULP), so the result is bit-for-bit equal.
         v_neu = -z_src_n * i_n_src - np.cumsum(z_seg_n * i_n_seg)
+        v_drop = np.cumsum(z_seg_ph[None, :] * i_ph_seg, axis=1)
+        v_new = np.empty(n, dtype=complex)
         for ph in range(3):
-            v_cond = vsrc[ph] - z_src_ph * i_ph_src[ph] - np.cumsum(z_seg_ph * i_ph_seg[ph])
+            v_cond = vsrc[ph] - z_src_ph * i_ph_src[ph] - v_drop[ph]
             v_new[masks[ph]] = (v_cond - v_neu)[masks[ph]]
 
         dv = float(np.max(np.abs(v_new - v_home)))
