@@ -175,17 +175,18 @@ a:focus-visible {
 
 /* ---- custom components -------------------------------------------------- */
 
-/* Sticky header -- a clean top bar */
+/* Technical title header -- a static masthead card leading with tool + standards */
 div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"]:first-child .pacer-header-marker) {
-  position: sticky; top: 0; z-index: 1000;
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
-  backdrop-filter: saturate(140%) blur(8px); -webkit-backdrop-filter: saturate(140%) blur(8px);
-  border-bottom: 1px solid var(--border);
-  padding: 0.7rem 1rem 0.75rem; margin-bottom: 1rem;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+  padding: 20px 24px; margin: 0.4rem 0 1.3rem;
 }
-.pacer-title { font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif; font-weight: 700; font-size: 1.24rem; color: var(--text); line-height: 1.05; letter-spacing: -0.02em; }
-.pacer-title .dot { color: var(--accent); }
-.pacer-subtitle { color: var(--muted); font-size: 0.78rem; }
+.phead { display: flex; align-items: center; gap: 14px; }
+.pwm { font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif; font-weight: 700; font-size: 1.9rem; color: var(--text); line-height: 1.05; letter-spacing: -0.025em; }
+.pwm span { font-weight: 400; color: var(--accent); }
+.pexp { font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--muted); margin-top: 3px; letter-spacing: 0.01em; }
+.pdesc { font-size: 15px; color: var(--text); margin: 12px 0 14px; }
+.ptags { display: flex; gap: 7px; flex-wrap: wrap; }
+.ptags span { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--muted); background: var(--surface-2); border-radius: 6px; padding: 4px 9px; }
 .pacer-build { font-family: 'IBM Plex Mono', monospace; color: var(--muted); font-size: 0.74rem; text-align: right; line-height: 1.5; }
 .pacer-build b { color: var(--text); font-weight: 600; }
 .pacer-brand { display: flex; align-items: center; gap: 0.6rem; }

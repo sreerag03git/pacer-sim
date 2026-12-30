@@ -357,14 +357,20 @@ def _render_header(theme: str) -> None:
                 unsafe_allow_html=True)
     with st.container():
         st.markdown('<span class="pacer-header-marker"></span>', unsafe_allow_html=True)
-        c1, c2 = st.columns([8, 2], vertical_alignment="center")
+        c1, c2 = st.columns([8, 2], vertical_alignment="top")
         with c1:
             st.markdown(
-                '<div class="pacer-brand">'
-                f'{_logo_svg(36)}'
-                '<div><div class="pacer-title">PACER<span class="dot">-</span>Sim</div>'
-                '<div class="pacer-subtitle">Phase-Aware Coordinated Energisation &amp; Recovery</div>'
-                '</div></div>',
+                '<div class="ptitle">'
+                '<div class="phead">'
+                f'{_logo_svg(50)}'
+                '<div><div class="pwm">PACER<span>-Sim</span></div>'
+                '<div class="pexp">phase-aware coordinated energisation &amp; recovery</div></div>'
+                '</div>'
+                '<div class="pdesc">Monte-Carlo simulation of phase-aware restart pacing on an '
+                'overloaded LV distribution feeder.</div>'
+                '<div class="ptags"><span>communication-free</span><span>IEC 60076-7 thermal</span>'
+                '<span>IEC 60269 gG fuse</span><span>four-wire load flow</span></div>'
+                '</div>',
                 unsafe_allow_html=True)
         with c2:
             label = "Switch to dark" if theme == "light" else "Switch to light"
