@@ -140,6 +140,11 @@ class Config:
     # Config() is byte-identical (golden). The UI re-runs the headline with each
     # rule off to measure its marginal contribution.
     rules_disabled: tuple[int, ...] = ()
+    # Stability study: when True, remove PACER's per-device dithering (random wait,
+    # random latch, random step) so devices react to the shared stress signal IN
+    # PHASE -- to demonstrate the dithering is what prevents oscillation. Default
+    # False = byte-identical golden.
+    synchronised: bool = False
 
     # --- event timeline (minutes) ----------------------------------------------
     warmup_minutes: int = 180  # normal operation before the cut (learner trains here)
@@ -245,6 +250,7 @@ class Config:
             *(("spoof",) if self.beacon_spoofed else ()),
             *(() if self.estimator_noise_ohm <= 0.0 else (round(self.estimator_noise_ohm, 6),)),
             *(() if not self.rules_disabled else ("rd" + "".join(str(r) for r in sorted(self.rules_disabled)),)),
+            *(("sync",) if self.synchronised else ()),
         )
 
     def with_mode(self, mode: ControllerMode) -> "Config":

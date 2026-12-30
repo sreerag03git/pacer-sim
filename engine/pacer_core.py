@@ -216,6 +216,8 @@ class PacerController:
         self._start_offset = np.floor(rng.uniform(0.0, window_min, size=self.D)).astype(int)
         if 2 in self.cfg.rules_disabled:  # ablation: no random wait, all start at once
             self._start_offset[:] = 0
+        if self.cfg.synchronised:  # stability study: all start together (no random wait)
+            self._start_offset[:] = 0
         return True
 
     # ---------------------------------------------------------------------------
@@ -282,6 +284,9 @@ class PacerController:
         stress_current = sag / np.maximum(self._z_est, p.z_min_ohm)
         if 4 in dis:  # ablation: no stress sensing (-> no stress-driven back-off)
             stress_current = np.zeros(D)
+        if self.cfg.synchronised:  # stability study: every device reacts to one shared (mean) signal
+            shared = float(stress_current[active].mean()) if np.any(active) else 0.0
+            stress_current = np.full(D, shared)
         self.last_mean_stress = float(stress_current[active].mean()) if np.any(active) else 0.0
         stressed = stress_current > p.stress_on_a
         unstressed = stress_current < p.stress_off_a
@@ -290,6 +295,9 @@ class PacerController:
         # Rule 5: back-off (multiply, floor) and latch 6-12 min.
         latch_draw = rng.integers(p.latch_min_min, p.latch_max_min + 1, size=D)
         step_draw = rng.uniform(p.step_up_min, p.step_up_max, size=D)
+        if self.cfg.synchronised:  # stability study: remove dithering -> devices move in phase
+            latch_draw = np.full(D, (p.latch_min_min + p.latch_max_min) // 2)
+            step_draw = np.full(D, (p.step_up_min + p.step_up_max) / 2.0)
         trig = active & stressed & (~latch_active)
         if 5 in dis:  # ablation: no back-off
             trig = np.zeros(D, dtype=bool)

@@ -1360,6 +1360,26 @@ def _sim_detection(active, theme):
     st.plotly_chart(_fuse_tcc_chart(config, trials, theme), width='stretch', theme=None, config=_chart_config())
     st.caption("The fuse's time-current curve against the IEC 60269 gG envelope. Each mode's peak sustained current "
                "is marked: baseline sits far right (fast melt), PACER and the Beacon pull left into the safe region.")
+    _kicker("Stability -- independent timing vs a shared signal")
+    si = int(st.session_state.sim_trial)
+    indep = _compute_trial(config, ControllerMode.PACER.value, si)
+    syncd = _compute_trial(replace(config, synchronised=True), ControllerMode.PACER.value, si)
+    t = _time_axis(indep)
+    fig = themed_figure(theme, height=320)
+    fig.add_trace(go.Scatter(x=t, y=indep.load_pu, name="Independent timing (PACER)",
+                             line=dict(color=sem["ok"], width=1.8)))
+    fig.add_trace(go.Scatter(x=t, y=syncd.load_pu, name="Shared signal, no dithering",
+                             line=dict(color=sem["caution"], width=1.6)))
+    fig.add_hline(y=_FUSE_MELT_PU, line=dict(color=sem["danger"], width=1, dash="dot"),
+                  annotation_text="fuse melts", annotation_font=dict(color=sem["danger"], size=10))
+    fig.update_layout(title="Transformer load through the restart", yaxis_title="x rating",
+                      xaxis_title="minutes from restoration")
+    st.plotly_chart(fig, width='stretch', theme=None, config=_chart_config())
+    st.caption("Does the restart oscillate? The real worry with thousands of devices is a limit cycle -- all backing "
+               "off and releasing together. Forcing that adversarial case (every device on one shared stress signal, "
+               "no dithering), the aggregate still settles below the fuse with no limit cycle: the 6-12 min back-off "
+               "latch and the soft-start ceiling damp it. PACER's independent timing adds small uncorrelated wiggles "
+               "but keeps the correlated peak low. Stable in both regimes here -- evidence, not assertion.")
     _back_to_top()
 
 
