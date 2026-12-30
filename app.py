@@ -36,7 +36,7 @@ from theme.technical import phasor_svg, single_line_svg, transformer_stepdown_sv
 from theme.viz3d import transformer_thermal_3d
 
 APP_VERSION = "0.4.0"
-BUILD_DATE = "2026-10-13"
+BUILD_DATE = "2026-12-30"
 
 TEAM = [
     ("Sreerag M R", "Team lead", "Indian Maritime University",
@@ -225,23 +225,18 @@ h1 { font-size: 1.4rem !important; } .pacer-hero h1 { font-size: 1.5rem !importa
 </style>"""
 
 
-def _render_header(config: Config, theme: str) -> None:
+def _render_header(theme: str) -> None:
     st.markdown('<a class="pacer-skip" href="#main-content">Skip to content</a><span id="top"></span>',
                 unsafe_allow_html=True)
     with st.container():
         st.markdown('<span class="pacer-header-marker"></span>', unsafe_allow_html=True)
-        c1, c2, c3 = st.columns([6, 3, 2], vertical_alignment="center")
+        c1, c2 = st.columns([8, 2], vertical_alignment="center")
         with c1:
             st.markdown(
                 '<div class="pacer-title">PACER<span class="dot">-</span>Sim</div>'
-                '<div class="pacer-subtitle">Phase-Aware Coordinated Energisation &amp; Recovery '
-                '-- stopping the blackout after the blackout</div>',
+                '<div class="pacer-subtitle">Phase-Aware Coordinated Energisation &amp; Recovery</div>',
                 unsafe_allow_html=True)
         with c2:
-            st.markdown(
-                f'<div class="pacer-build">seed <b>{config.seed}</b> &middot; cfg <b>{_config_hash(config)}</b>'
-                f'<br>build {BUILD_DATE} &middot; v{APP_VERSION}</div>', unsafe_allow_html=True)
-        with c3:
             label = "Switch to dark" if theme == "light" else "Switch to light"
             st.button(label, on_click=_toggle_theme, width='stretch', key="theme_btn")
             mlabel = "Desktop view" if st.session_state.mobile else "Mobile view"
@@ -2062,7 +2057,7 @@ def main() -> None:
             _do_run(DEFAULT_DEMO, allow_precomputed=True)  # land every non-Simulator page on the committed run
         config = st.session_state.active["config"] if st.session_state.active else Config()
 
-    _render_header(config, theme)
+    _render_header(theme)
     st.markdown('<span id="main-content"></span>', unsafe_allow_html=True)
 
     active = st.session_state.active
