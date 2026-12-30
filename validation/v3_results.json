@@ -1,0 +1,66 @@
+{
+  "tau_min": 3.1400579287104833,
+  "melting_factor": 1.6999999957830516,
+  "rows": [
+    {
+      "mult": 1.25,
+      "model_s": Infinity,
+      "step_s": Infinity,
+      "ref_lo": 3600.0,
+      "ref_hi": Infinity,
+      "kind": "std",
+      "verdict": "match",
+      "source": "IEC 60269 gG: 1.25x In non-fusing (Inf) -> no melt within conv. time"
+    },
+    {
+      "mult": 1.6,
+      "model_s": Infinity,
+      "step_s": Infinity,
+      "ref_lo": 0.0,
+      "ref_hi": 3600.0,
+      "kind": "std",
+      "verdict": "too slow",
+      "source": "IEC 60269 gG: 1.6x In fusing (If) -> melts within conv. time (<=1 h)"
+    },
+    {
+      "mult": 2.0,
+      "model_s": 241.52088396254865,
+      "step_s": 241.20000000000002,
+      "ref_lo": 150.0,
+      "ref_hi": 600.0,
+      "kind": "ds",
+      "verdict": "in band",
+      "source": "Siemens 3NA30 gG curve (mean ~250 s)"
+    },
+    {
+      "mult": 3.0,
+      "model_s": 72.96825200000919,
+      "step_s": 73.2,
+      "ref_lo": 15.0,
+      "ref_hi": 40.0,
+      "kind": "ds",
+      "verdict": "too slow",
+      "source": "Siemens 3NA30 gG curve (mean ~30 s)"
+    },
+    {
+      "mult": 5.0,
+      "model_s": 23.14458122764013,
+      "step_s": NaN,
+      "ref_lo": 2.0,
+      "ref_hi": 5.0,
+      "kind": "ds",
+      "verdict": "too slow",
+      "source": "Siemens 3NA30 gG curve (mean ~3 s)"
+    },
+    {
+      "mult": 10.0,
+      "model_s": 5.52508815616883,
+      "step_s": NaN,
+      "ref_lo": 0.1,
+      "ref_hi": 0.3,
+      "kind": "ds",
+      "verdict": "too slow",
+      "source": "Siemens 3NA30 gG curve (mean ~0.2 s)"
+    }
+  ]
+}
