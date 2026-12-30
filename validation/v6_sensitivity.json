@@ -1,0 +1,59 @@
+{
+  "n_base": 256,
+  "reps": 3,
+  "n_samples": 2048,
+  "output": "Baseline worst-phase fuse-stress (peak phase current / fuse rating)",
+  "stress_mean": 1.9862308357152094,
+  "stress_min": 0.8073253729252272,
+  "stress_max": 4.004367979160123,
+  "inputs": [
+    {
+      "name": "nameplate_kva",
+      "label": "transformer kVA",
+      "S1": 0.36239188449625126,
+      "S1_conf": 0.11317164701175556,
+      "ST": 0.4258932758519426,
+      "ST_conf": 0.06742315128816737
+    },
+    {
+      "name": "ac_penetration",
+      "label": "AC penetration",
+      "S1": 0.4110671488457665,
+      "S1_conf": 0.12168230134954759,
+      "ST": 0.4200989480432429,
+      "ST_conf": 0.07835296704032231
+    },
+    {
+      "name": "fuse_tightness",
+      "label": "fuse tightness",
+      "S1": 0.13371798745072971,
+      "S1_conf": 0.0699869176333967,
+      "ST": 0.2071829953133232,
+      "ST_conf": 0.0373749143422317
+    },
+    {
+      "name": "ambient_peak_c",
+      "label": "ambient peak (C)",
+      "S1": 0.001974565352505507,
+      "S1_conf": 0.02238773899268626,
+      "ST": 0.04207073474054212,
+      "ST_conf": 0.03962436690461692
+    },
+    {
+      "name": "outage_minutes",
+      "label": "outage length",
+      "S1": 0.0008651286318129026,
+      "S1_conf": 0.0027512550904081183,
+      "ST": 0.0003125095969266216,
+      "ST_conf": 0.00018350733639676907
+    },
+    {
+      "name": "vulnerable_fraction",
+      "label": "vulnerable share",
+      "S1": 0.0,
+      "S1_conf": 0.0,
+      "ST": 0.0,
+      "ST_conf": 0.0
+    }
+  ]
+}

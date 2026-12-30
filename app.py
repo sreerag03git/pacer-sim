@@ -1983,6 +1983,24 @@ def _validation_fuse_chart(v3, theme):
     return fig
 
 
+def _validation_sobol_chart(v6, theme):
+    """Sobol first-order (S1) and total (ST) indices per input for the Baseline
+    fuse-stress. ST error bars are the 95% CI; the ST>>S1 gap is interaction."""
+    sem = semantic(theme)
+    inp = v6["inputs"]
+    labels = [d["label"] for d in inp]
+    fig = themed_figure(theme, height=340)
+    fig.add_trace(go.Bar(y=labels, x=[d["ST"] for d in inp], orientation="h", name="Total effect (ST)",
+                         marker_color=sem["accent"],
+                         error_x=dict(type="data", array=[d["ST_conf"] for d in inp], visible=True, thickness=1)))
+    fig.add_trace(go.Bar(y=labels, x=[d["S1"] for d in inp], orientation="h", name="First-order (S1)",
+                         marker_color=sem["muted"]))
+    fig.update_layout(title="Global sensitivity (Sobol): what drives the Baseline fuse-stress",
+                      barmode="group", yaxis=dict(autorange="reversed"),
+                      xaxis_title="Sobol index (share of output variance)")
+    return fig
+
+
 def _render_validation(theme: str) -> None:
     v1, v2, v3, v4, v5 = (_load_validation(f"v{i}_results.json") for i in (1, 2, 3, 4, 5))
     st.markdown("#### Validation against measured data & standards (V1-V5)")
@@ -2030,6 +2048,18 @@ def _render_validation(theme: str) -> None:
                    "band at the ~2x operating point where restart blow-outs happen (green), and runs progressively "
                    "too slow above 3x In (red) -- the short-circuit region is carried by the separate I2t inrush "
                    "path, not this element model. It also does not trip at the 1.6x In conventional point.")
+
+    v6 = _load_validation("v6_sensitivity.json")
+    if v6:
+        st.markdown("##### Global sensitivity (Sobol) -- what actually drives the tail")
+        st.plotly_chart(_validation_sobol_chart(v6, theme), width='stretch', theme=None, config=_chart_config())
+        a, b = v6["inputs"][0]["label"], v6["inputs"][1]["label"]
+        st.caption(f"Sobol variance decomposition (SALib) of the Baseline restart fuse-stress over {v6['n_samples']:,} "
+                   f"parameter samples -- the global complement to the one-at-a-time impact tornado below. {a} and {b} "
+                   "dominate (nearly tied) and the response is largely additive (first-order S1 ~ total ST), with fuse "
+                   "tightness third and carrying the most interaction. Ambient and vulnerable-share score ~0 -- ambient "
+                   "drives the thermal margin (V4), not the electrical surge peak, and the vulnerable lever is "
+                   "PACER-only (no effect on the Baseline).")
 
     st.markdown(
         '<div class="pacer-card"><b>Honest scope (what these checks do and do not claim)</b><ul>'
@@ -2099,6 +2129,9 @@ def _page_credibility() -> None:
     ], columns=["Assumption", "Value", "Basis"]))
     st.markdown("###### Sensitivity of the impact estimate")
     st.plotly_chart(_tornado_chart(theme), width='stretch', theme=None, config=_chart_config())
+    st.caption("This tornado is a one-at-a-time view of the **impact** estimate (customer-hours). For a global "
+               "variance-based (Sobol) sensitivity of the restart **physics**, see Global sensitivity in the "
+               "validation section above.")
 
     st.markdown("#### Hardware / BoM / firmware appendix")
     st.table(pd.DataFrame([
