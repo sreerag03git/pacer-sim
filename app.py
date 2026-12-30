@@ -282,6 +282,9 @@ def _page_overview() -> None:
         ("Rs 0", "cost to households -- Modules fitted free", ""),
         ("0.35-1.5 t", "CO2e avoided per transformer per year", ""),
     ])
+    st.caption("Every figure here is computed by a standards-grounded engine (IEC 60076-7 thermal, IEC 60269 gG fuse, "
+               "four-wire load flow) -- not asserted. On the Credibility page you can reproduce any published deck figure "
+               "in the engine and read every assumption, kept separate from the results.")
     st.markdown("#### System at a glance")
     _svg(diagrams.system_architecture())
     _cards_row([
@@ -1450,7 +1453,7 @@ def _sim_assimilation(active, theme):
         fig = themed_figure(theme, height=320)
         fig.add_trace(go.Scatter(x=ns, y=hi, mode="lines", line=dict(width=0), showlegend=False, hoverinfo="skip"))
         fig.add_trace(go.Scatter(x=ns, y=lo, mode="lines", line=dict(width=0), fill="tonexty",
-                                 fillcolor="rgba(234,76,137,0.15)", name="95% CI", hoverinfo="skip"))
+                                 fillcolor=palette(theme)["accent_soft"], name="95% CI", hoverinfo="skip"))
         fig.add_trace(go.Scatter(x=ns, y=rate, mode="lines+markers", name="PACER blow-out rate",
                                  line=dict(color=sem["accent"], width=2), marker=dict(size=6)))
         fig.add_hline(y=1.0, line=dict(color=sem["caution"], width=1, dash="dot"),
