@@ -1589,20 +1589,26 @@ def _sim_economics(active, theme):
     counted = ec[2].slider("Fraction of benefit counted (%)", 20, 100, 40, key="eco_counted") / 100.0
     base = mc.stats[ControllerMode.BASELINE]
 
+    # mean_homes_dark already averages the zeros from trials that did NOT blow, so it is
+    # the expected homes dark PER RESTORATION (it already carries the blow-out frequency).
+    # Multiplying it by the rate again would square the probability. Homes dark WHEN the
+    # fuse blows is a physical quantity ~independent of the controller; take it from the
+    # baseline (which blows often enough to estimate it) so a mode's CI-upper rate maps to
+    # a plausible outage.
+    base_rate = base.blowout_runs / base.n_runs
+    dark_given_blow = base.mean_homes_dark / base_rate if base_rate > 0 else base.mean_homes_dark
+
+    def ch_saved(base_r, mode_r):
+        return restorations * max(0.0, base_r - mode_r) * dark_given_blow * repair_h * counted
+
     def ch_avoided(mode):
         s = mc.stats[mode]
-        base_ch = restorations * (base.blowout_runs / base.n_runs) * base.mean_homes_dark * repair_h
-        mode_ch = restorations * (s.blowout_runs / s.n_runs) * s.mean_homes_dark * repair_h
-        return max(0.0, base_ch - mode_ch) * counted
+        return ch_saved(base_rate, s.blowout_runs / s.n_runs)
 
     def ch_avoided_range(mode):
         """Carry the blow-out-rate 95% CI through to a customer-hours range (C17)."""
         s = mc.stats[mode]
-        def ch(base_rate, mode_rate):
-            b = restorations * base_rate * base.mean_homes_dark * repair_h
-            mm = restorations * mode_rate * s.mean_homes_dark * repair_h
-            return max(0.0, b - mm) * counted
-        return ch(base.blowout_ci.low, s.blowout_ci.high), ch(base.blowout_ci.high, s.blowout_ci.low)
+        return ch_saved(base.blowout_ci.low, s.blowout_ci.high), ch_saved(base.blowout_ci.high, s.blowout_ci.low)
 
     pacer_ch = ch_avoided(ControllerMode.PACER)
     beacon_ch = ch_avoided(ControllerMode.PACER_BEACON)
