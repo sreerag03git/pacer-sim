@@ -24,8 +24,6 @@ from engine.config import Config, ControllerMode, HeatwavePreset
 from engine.fuse import IEC_GG_GATES, FuseBank, fit_gg_params
 from engine.montecarlo import (
     SWEEP_VARIABLES,
-    MonteCarloResult,
-    SweepResult,
     run_monte_carlo,
     run_sweep,
 )
@@ -34,7 +32,7 @@ from engine.simulation import TrialResult, run_trial, scenario_structure
 from engine.stats import clopper_pearson, two_proportion_z_test
 from theme import diagrams, palette, phase_colors, semantic, theme_css, themed_figure
 from theme.restart_anim import restart_feeder_html
-from theme.technical import phasor_svg, single_line_svg
+from theme.technical import phasor_svg
 from theme.viz3d import transformer_thermal_3d
 
 APP_VERSION = "0.4.0"
@@ -760,129 +758,6 @@ def _time_axis(tr):
     return np.arange(tr.total_minutes) - tr.restore_minute
 
 
-def _fig_load(tr, config, theme):
-    sem = semantic(theme); t = _time_axis(tr)
-    fig = themed_figure(theme, height=300)
-    fig.add_trace(go.Scatter(x=t, y=tr.load_pu, mode="lines", name="Load", line=dict(color=sem["accent"], width=1.6)))
-    fig.add_hline(y=1.0, line=dict(color=sem["muted"], width=1, dash="dot"), annotation_text="rating",
-                  annotation_position="top left", annotation_font=dict(color=sem["muted"], size=10))
-    _add_event_markers(fig, tr, theme)
-    fig.update_layout(title="Aggregate load vs rating", yaxis_title="x rating", xaxis_title="minutes from restoration")
-    return fig
-
-
-def _fig_fuse(tr, config, theme):
-    sem = semantic(theme); cols = phase_colors(theme); t = _time_axis(tr)
-    fig = themed_figure(theme, height=300)
-    for ph in range(config.phases):
-        fig.add_trace(go.Scatter(x=t, y=tr.phase_heat_pct[:, ph], mode="lines",
-                                 name=f"Phase {chr(65 + ph)}", line=dict(color=cols[ph], width=1.4)))
-    fig.add_hline(y=100.0, line=dict(color=sem["danger"], width=1, dash="dash"), annotation_text="melt",
-                  annotation_position="top left", annotation_font=dict(color=sem["danger"], size=10))
-    _add_event_markers(fig, tr, theme)
-    fig.update_layout(title="Per-phase fuse-heat", yaxis_title="% of melting", xaxis_title="minutes from restoration")
-    return fig
-
-
-def _fig_hotspot(tr, config, theme):
-    sem = semantic(theme); t = _time_axis(tr)
-    fig = themed_figure(theme, height=300)
-    fig.add_trace(go.Scatter(x=t, y=tr.hot_spot_c, mode="lines", name="Hot-spot", line=dict(color=sem["accent"], width=1.6)))
-    fig.add_trace(go.Scatter(x=t, y=tr.top_oil_c, mode="lines", name="Top-oil", line=dict(color=sem["muted"], width=1.2, dash="dot")))
-    fig.add_hline(y=98.0, line=dict(color=sem["caution"], width=1, dash="dot"), annotation_text="98 C rated",
-                  annotation_position="top left", annotation_font=dict(color=sem["caution"], size=10))
-    _add_event_markers(fig, tr, theme, mark_blow=False)
-    fig.update_layout(title="Transformer hot-spot (IEC 60076-7)", yaxis_title="C", xaxis_title="minutes from restoration")
-    return fig
-
-
-def _fig_voltage(tr, config, theme):
-    sem = semantic(theme); t = _time_axis(tr)
-    fig = themed_figure(theme, height=300)
-    fig.add_trace(go.Scatter(x=t, y=tr.rep_voltage, mode="lines", name="Representative home", line=dict(color=sem["accent"], width=1.6)))
-    fig.add_trace(go.Scatter(x=t, y=tr.min_voltage, mode="lines", name="Weakest home", line=dict(color=sem["caution"], width=1.2)))
-    fig.add_hline(y=config.v_ln, line=dict(color=sem["muted"], width=1, dash="dot"), annotation_text="nominal",
-                  annotation_position="top left", annotation_font=dict(color=sem["muted"], size=10))
-    _add_event_markers(fig, tr, theme, mark_blow=False)
-    fig.update_layout(title="Home voltage", yaxis_title="V (L-N)", xaxis_title="minutes from restoration")
-    return fig
-
-
-def _fig_online(tr, config, theme):
-    sem = semantic(theme); t = _time_axis(tr)
-    fig = themed_figure(theme, height=260)
-    fig.add_trace(go.Scatter(x=t, y=tr.homes_online, mode="lines", name="Homes online",
-                             line=dict(color=sem["ok"], width=1.6, shape="hv")))
-    _add_event_markers(fig, tr, theme, mark_blow=True)
-    fig.update_layout(title="Homes online", yaxis_title="homes", xaxis_title="minutes from restoration")
-    return fig
-
-
-def _tab_simulation(active, theme):
-    config = active["config"]
-    st.markdown("#### Single trial")
-    c1, c2, _ = st.columns([2, 2, 4], vertical_alignment="bottom")
-    with c1:
-        mode_label = st.selectbox("Mode", [m.label for m in ControllerMode],
-                                  index=[m for m in ControllerMode].index(config.mode), key="sim_mode")
-        mode = {m.label: m for m in ControllerMode}[mode_label]
-    with c2:
-        trial_idx = st.number_input("Representative trial", 0, config.mc_runs - 1, 0, 1, key="sim_trial")
-    tr = _compute_trial(config, mode.value, int(trial_idx))
-    m1, m2, m3, m4, m5 = st.columns(5)
-    blow_chip = '<span class="pacer-chip danger">blow-out</span>' if tr.blew else '<span class="pacer-chip ok">held</span>'
-    m1.markdown("Outcome"); m1.markdown(blow_chip, unsafe_allow_html=True)
-    m2.metric("Peak load", f"{tr.peak_pu:.2f} x")
-    m3.metric("Homes dark", f"{tr.homes_dark}")
-    m4.metric("Weakest voltage", f"{np.min(tr.min_voltage[tr.restore_minute:]):.0f} V")
-    m5.metric("Blow-out at", f"{tr.blow_minute_since_restore} min" if tr.blew else "--")
-    r1c1, r1c2 = st.columns(2)
-    r1c1.plotly_chart(_fig_load(tr, config, theme), width='stretch', theme=None, config=_chart_config())
-    r1c2.plotly_chart(_fig_fuse(tr, config, theme), width='stretch', theme=None, config=_chart_config())
-    r2c1, r2c2 = st.columns(2)
-    r2c1.plotly_chart(_fig_hotspot(tr, config, theme), width='stretch', theme=None, config=_chart_config())
-    r2c2.plotly_chart(_fig_voltage(tr, config, theme), width='stretch', theme=None, config=_chart_config())
-    st.plotly_chart(_fig_online(tr, config, theme), width='stretch', theme=None, config=_chart_config())
-    _back_to_top()
-
-
-def _tab_montecarlo(active, theme):
-    mc = active["mc"]; sem = semantic(theme)
-    st.markdown(f"#### {mc.n_runs} trials per mode")
-    cols = st.columns(len(mc.modes))
-    for col, m in zip(cols, mc.modes):
-        s = mc.stats[m]
-        col.metric(m.label, f"{s.blowout_runs / s.n_runs * 100:.1f}%", help="Blow-out rate")
-        col.caption(f"{s.blowout_runs}/{s.n_runs} runs, 95% CI [{s.blowout_ci.low*100:.1f}, {s.blowout_ci.high*100:.1f}]%")
-    sev = {ControllerMode.BASELINE: sem["danger"], ControllerMode.PACER: sem["caution"], ControllerMode.PACER_BEACON: sem["ok"]}
-    labels = [m.label for m in mc.modes]
-    rates = [mc.stats[m].blowout_runs / mc.stats[m].n_runs * 100 for m in mc.modes]
-    lo = [mc.stats[m].blowout_ci.low * 100 for m in mc.modes]
-    hi = [mc.stats[m].blowout_ci.high * 100 for m in mc.modes]
-    fig = themed_figure(theme, height=320)
-    fig.add_trace(go.Bar(x=labels, y=rates, marker_color=[sev[m] for m in mc.modes],
-                         error_y=dict(type="data", symmetric=False, array=[h - r for h, r in zip(hi, rates)],
-                                      arrayminus=[r - l for l, r in zip(lo, rates)], color=sem["muted"], thickness=1),
-                         width=0.5))
-    fig.update_layout(title="Blow-out rate with 95% confidence interval", yaxis_title="% of runs", showlegend=False)
-    st.plotly_chart(fig, width='stretch', theme=None, config=_chart_config())
-    d1, d2 = st.columns(2)
-    with d1:
-        fig = themed_figure(theme, height=320)
-        for m in mc.modes:
-            fig.add_trace(go.Box(y=mc.stats[m].homes_dark, name=m.label, marker_color=sev[m], boxpoints=False, line=dict(width=1.2)))
-        fig.update_layout(title="Homes dark per restoration", yaxis_title="homes", showlegend=False)
-        st.plotly_chart(fig, width='stretch', theme=None, config=_chart_config())
-    with d2:
-        fig = themed_figure(theme, height=320)
-        for m in mc.modes:
-            fig.add_trace(go.Box(y=mc.stats[m].peak_pu, name=m.label, marker_color=sev[m], boxpoints=False, line=dict(width=1.2)))
-        fig.add_hline(y=1.0, line=dict(color=sem["muted"], width=1, dash="dot"))
-        fig.update_layout(title="Peak load vs rating", yaxis_title="x rating", showlegend=False)
-        st.plotly_chart(fig, width='stretch', theme=None, config=_chart_config())
-    _back_to_top()
-
-
 def _df_to_markdown(df):
     cols = list(df.columns)
     head = "| " + " | ".join(cols) + " |"
@@ -911,41 +786,6 @@ def _config_text(config):
         f"fuse_current_a    {config.fuse_current_a:.0f} (x{config.fuse_tightness:.2f} rated)",
         f"outage_minutes    {config.outage_minutes}", f"peak_ambient_c    {config.peak_ambient_c:.0f}",
         f"config_hash       {_config_hash(config)}"])
-
-
-def _tab_results(active, theme):
-    mc = active["mc"]; config = active["config"]
-    df = _headline_dataframe(mc)
-    st.markdown("#### Headline comparison (live engine)")
-    st.table(df)
-    st.markdown("#### Statistical tests (two-proportion, blow-out rate)")
-    for tt in mc.pairwise_tests:
-        verdict = "significant" if tt.p_value < 0.05 else "not significant at 0.05"
-        st.markdown(f'<span class="pacer-mono">{tt.label_a} vs {tt.label_b}: {tt.prop_a*100:.1f}% vs '
-                    f'{tt.prop_b*100:.1f}%, z = {tt.z:+.3f}, p = {tt.p_value:.3g}</span> &mdash; {verdict}',
-                    unsafe_allow_html=True)
-    st.markdown("#### Reproducibility")
-    st.markdown(f'<span class="pacer-chip accent">deterministic</span> <span class="pacer-chip">seed {config.seed}</span> '
-                f'<span class="pacer-chip">config {_config_hash(config)}</span> '
-                f'<span class="pacer-chip">{mc.n_runs} runs/mode</span>', unsafe_allow_html=True)
-    st.caption("Same seed + same configuration reproduce these figures byte-for-byte.")
-    with st.expander("Project deck -- published scenario matrix (reference)"):
-        deck = pd.DataFrame(DECK_SCENARIOS, columns=["Scenario", "Today", "PACER", "PACER + Beacon"])
-        st.table(deck)
-        st.caption("These are the project deck's published figures (slide 9). This app's live engine "
-                   "reproduces the baseline exactly (200/200) and gives PACER / PACER+Beacon in the same "
-                   "order; it does not reproduce the Beacon reaching <=1 (see the honest note in the README). "
-                   "The published 200/25/1 were used as a sanity check, never as a fit target.")
-    c1, c2 = st.columns(2)
-    with c1:
-        st.caption("Results table (Markdown) -- use the copy button")
-        st.code(_df_to_markdown(df), language="markdown")
-        st.download_button("Download CSV", df.to_csv(index=False).encode(),
-                           file_name=f"pacer_results_seed{config.seed}.csv", mime="text/csv")
-    with c2:
-        st.caption("Scenario configuration -- use the copy button")
-        st.code(_config_text(config), language="text")
-    _back_to_top()
 
 
 def _tab_methodology(theme):
@@ -988,9 +828,6 @@ def _tab_methodology(theme):
             "bins; the evening recovery uses the learned all-day normal.")
 
 
-# ===========================================================================
-# MAIN
-# ===========================================================================
 # ===========================================================================
 # SIMULATOR -- nine-view instrument panel
 # ===========================================================================
@@ -1480,7 +1317,6 @@ def _sim_assimilation(active, theme):
     sc1, sc2 = st.columns([3, 1])
     var_label = sc1.selectbox("Sweep variable", list(SWEEP_VARIABLES.keys()), key="sweep_var")
     if sc2.button("Run sweep", width='stretch'):
-        from dataclasses import replace
         field = SWEEP_VARIABLES[var_label]
         values = SWEEP_RANGES[field]
         base = replace(config, mc_runs=min(config.mc_runs, 40))
@@ -1683,7 +1519,6 @@ def _sim_assimilation(active, theme):
         st.caption("Press Run ablation to switch each rule off in turn and measure its marginal contribution.")
 
     st.markdown("#### Robustness -- a spoofed Beacon cannot make things worse")
-    from dataclasses import replace
     si = int(st.session_state.sim_trial)
     sem = semantic(theme)
     pac = _compute_trial(config, ControllerMode.PACER.value, si)
@@ -2074,7 +1909,6 @@ def _sim_beacon(active, theme):
 
     st.markdown("#### Where (if anywhere) does the Beacon become significant?")
     if st.button("Run the temperature sweep", width='stretch'):
-        from dataclasses import replace
         values = SWEEP_RANGES["ambient_peak_c"]
         base = replace(config, mc_runs=min(config.mc_runs, 60))
         holder = st.empty()

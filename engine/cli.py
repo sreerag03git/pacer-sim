@@ -14,7 +14,7 @@ import argparse
 import sys
 import time
 
-from engine.config import Config, ControllerMode, HeatwavePreset
+from engine.config import Config, HeatwavePreset
 from engine.montecarlo import MonteCarloResult, run_monte_carlo
 
 

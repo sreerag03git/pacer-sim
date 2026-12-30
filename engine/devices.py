@@ -118,7 +118,6 @@ def build_devices(config: Config, rng: np.random.Generator) -> Devices:
     charge_rate_per_min = np.zeros(D)
     outage_drain_per_min = np.zeros(D)
     normal_drain_per_min = np.zeros(D)
-    reservoir_x0 = np.zeros(D)
 
     for d in range(D):
         p = appliance_params(ApplianceKind(kind[d]))

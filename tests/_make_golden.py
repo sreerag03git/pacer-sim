@@ -13,7 +13,6 @@ from __future__ import annotations
 import json
 import os
 
-from engine.config import ControllerMode
 from tests.golden_util import GOLDEN_CONFIG, golden_payload
 
 

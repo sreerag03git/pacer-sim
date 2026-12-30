@@ -295,7 +295,6 @@ def theme_css(theme: str) -> str:
   --danger: {p['danger']}; --caution: {p['caution']}; --ok: {p['ok']};
   --accent-soft: {p['accent_soft']}; --danger-soft: {p['danger_soft']};
   --grid: {p['grid']}; --outage: {p['outage_band']};
-  --gradient: {p['gradient']}; --gradient-soft: {p['gradient_soft']};
   --shadow: {p['shadow']}; --shadow-hover: {p['shadow_hover']}; --shadow-sm: {p['shadow_sm']};
   --shadow-inset: {p['shadow_inset']}; --shadow-inset-sm: {p['shadow_inset_sm']};
   color-scheme: {'dark' if theme == 'dark' else 'light'};

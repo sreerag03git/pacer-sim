@@ -24,10 +24,10 @@ from engine.loadflow import nema_vuf, solve_feeder
 from engine.montecarlo import run_monte_carlo, run_sweep
 from engine.pacer_core import PacerController
 from engine.simulation import run_trial, scenario_structure
-from engine.thermal import IECThermalModel, PerPhaseIECThermal
 from engine.thermal import (
     IECThermalModel,
     IEEEThermalModel,
+    PerPhaseIECThermal,
     TransformerThermalModel,
 )
 

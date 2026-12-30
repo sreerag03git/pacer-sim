@@ -21,7 +21,7 @@ from engine.stats import ProportionCI, TwoProportionTest, clopper_pearson, two_p
 
 ProgressCallback = Callable[[float, str], None]
 
-# Sweepable scenario variables: name -> (Config field, is_percent_fraction).
+# Sweepable scenario variables: UI label -> Config field name.
 SWEEP_VARIABLES: dict[str, str] = {
     "Ambient peak (C)": "ambient_peak_c",
     "Fuse tightness (x rated)": "fuse_tightness",

@@ -18,7 +18,7 @@ Every number is what the modelled physics produces for a given scenario; see
 The physics engine (`engine/`) is **pure Python + numpy, with no Streamlit imports**,
 runs from the command line, and is covered by a byte-identical golden-regression test.
 A Streamlit app (`app.py`, `theme/`) wraps it in an interactive showcase — the
-"Dribbble Modern" theme (Mona Sans, a single pink accent, light/dark) with hand-built
+flat, bordered theme (IBM Plex Sans/Mono, a single muted-indigo accent, light/dark) with hand-built
 theme-aware SVG technical drawings, an animated restart player, a scrubbable 3D
 transformer hot-spot, a fuse time-current curve, and a 2-D sensitivity heatmap.
 
@@ -210,7 +210,7 @@ engine/            pure, UI-free, tested physics + controller
   cli.py           command-line headline comparison
 app.py             Streamlit UI (UI only; drives and reads the engine)
 theme/             theme + visuals
-  palette.py       the Dribbble Modern palette (light + dark)
+  palette.py       the flat, bordered palette: indigo accent (light + dark)
   css.py           injected CSS: tokens + Streamlit restyle
   plotly_template.py  Plotly templates bound to the active theme
   diagrams.py      hand-built, theme-aware SVG flow diagrams
