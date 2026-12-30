@@ -89,7 +89,20 @@ SWEEP_RANGES: dict[str, list[float]] = {
     "fault_probability": [0.00, 0.05, 0.10, 0.20, 0.30],  # Phase 4 fault sweep
 }
 
-st.set_page_config(page_title="PACER-Sim", layout="wide", initial_sidebar_state="expanded")
+# Brand trefoil, shared by the browser-tab favicon and the header logo so they
+# never drift: a dark rounded tile, three phase-coloured bars at 0/120/240 deg,
+# a white hub. Passed to page_icon as an SVG string -> data:image/svg+xml favicon.
+_TREFOIL_INNER = (
+    '<rect width="40" height="40" rx="11" fill="#15161B" stroke="rgba(255,255,255,0.12)"/>'
+    '<rect x="17.6" y="6" width="4.8" height="13" rx="2.4" fill="#4C5EC4"/>'
+    '<rect x="17.6" y="6" width="4.8" height="13" rx="2.4" fill="#317568" transform="rotate(120 20 20)"/>'
+    '<rect x="17.6" y="6" width="4.8" height="13" rx="2.4" fill="#A27328" transform="rotate(240 20 20)"/>'
+    '<circle cx="20" cy="20" r="2.6" fill="#fff"/>')
+_FAVICON_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="64" height="64">'
+                + _TREFOIL_INNER + '</svg>')
+
+st.set_page_config(page_title="PACER-Sim", page_icon=_FAVICON_SVG, layout="wide",
+                   initial_sidebar_state="expanded")
 
 
 # ---------------------------------------------------------------------------
@@ -231,12 +244,7 @@ h1 { font-size: 1.4rem !important; } .pacer-hero h1 { font-size: 1.5rem !importa
 def _logo_svg(px: int) -> str:
     return (
         f'<svg class="pacer-logo" viewBox="0 0 40 40" width="{px}" height="{px}" '
-        'role="img" aria-label="PACER-Sim logo">'
-        '<rect width="40" height="40" rx="11" fill="#15161B" stroke="rgba(255,255,255,0.12)"/>'
-        '<rect x="17.6" y="6" width="4.8" height="13" rx="2.4" fill="#4C5EC4"/>'
-        '<rect x="17.6" y="6" width="4.8" height="13" rx="2.4" fill="#317568" transform="rotate(120 20 20)"/>'
-        '<rect x="17.6" y="6" width="4.8" height="13" rx="2.4" fill="#A27328" transform="rotate(240 20 20)"/>'
-        '<circle cx="20" cy="20" r="2.6" fill="#fff"/></svg>')
+        'role="img" aria-label="PACER-Sim logo">' + _TREFOIL_INNER + '</svg>')
 
 
 # Splash waveform: the worst-phase load (vs rating) from the committed default run,
