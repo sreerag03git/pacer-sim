@@ -1,15 +1,10 @@
-"""Injected CSS -- the PACER neumorphic (soft UI) design system.
+"""Injected CSS for the app's flat, bordered design system.
 
-Depth here comes from light, not from lines. The canvas and every card share one
-tone; a card reads as *raised* because it casts a dark shadow to the bottom-right
-and a light highlight to the top-left (``--shadow``). Inputs and the active nav
-item invert that pair (``--shadow-inset``) so they read as *pressed into* the
-surface. There are almost no borders. A single toggle flips the whole set between
-the soft-light and soft-dark palettes.
-
-Type: Space Grotesk for display and stat numbers, Inter for body, JetBrains Mono
-for data. The SVG drawings fill against a dedicated ``--panel`` tone so they stay
-legible even though cards are the same colour as the page.
+Cards, inputs and the active nav item are defined by a hairline border and a
+faint drop shadow -- no heavy fills or extrusions. One toggle flips the whole set
+between the light and dark palettes. Type is IBM Plex Sans for text and headings,
+IBM Plex Mono for numbers and code; SVG drawings fill against a dedicated
+``--panel`` tone so they stay legible against same-coloured cards.
 """
 
 from __future__ import annotations
@@ -17,32 +12,30 @@ from __future__ import annotations
 from theme.palette import palette
 
 _FONT_IMPORT = (
-    "@import url('https://cdn.jsdelivr.net/npm/@fontsource-variable/mona-sans/index.css');"
     "@import url('https://fonts.googleapis.com/css2?"
-    "family=Inter:wght@400;500;600;700&"
-    "family=JetBrains+Mono:wght@400;500;600&display=swap');"
+    "family=IBM+Plex+Sans:wght@400;500;600;700&"
+    "family=IBM+Plex+Mono:wght@400;500;600&display=swap');"
 )
 
 _RULES = """
-:root { --radius: 14px; --radius-sm: 8px; --radius-pill: 999px; }
+:root { --radius: 8px; --radius-sm: 6px; --radius-pill: 999px; }
 
 html, body, [class*="css"], .stMarkdown, p, li, label, input, button, select, textarea {
-  font-family: 'Mona Sans Variable', 'Mona Sans', 'Inter', system-ui, -apple-system, sans-serif;
+  font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
 }
-/* Flat neutral canvas -- the soft tiles earn their depth from shadow alone */
 .stApp { background: var(--bg); color: var(--text); }
-.block-container { padding-top: 0.6rem; padding-bottom: 4rem; max-width: 1280px; }
+.block-container { padding-top: 0.6rem; padding-bottom: 4rem; max-width: 1180px; }
 
-/* Display type -- consistent vertical rhythm so sections align */
+/* Headings -- a 30/22/16/13 scale anchored on the hero; consistent rhythm */
 h1, h2, h3, h4, h5, h6, .pacer-display {
-  font-family: 'Mona Sans Variable', 'Mona Sans', 'Inter', system-ui, sans-serif; color: var(--text); letter-spacing: -0.005em;
-  margin-top: 0.6rem; margin-bottom: 0.5rem; line-height: 1.25;
+  font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif; color: var(--text); letter-spacing: -0.005em;
+  margin-top: 0.6rem; margin-bottom: 0.5rem; line-height: 1.3;
 }
-h1 { font-size: 1.7rem; font-weight: 700; }
-h2 { font-size: 1.3rem; font-weight: 600; }
-h3 { font-size: 1.08rem; font-weight: 600; }
-h4 { font-size: 0.98rem; font-weight: 600; }
-h6 { font-size: 0.8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+h1 { font-size: 1.375rem; font-weight: 600; }
+h2 { font-size: 1.125rem; font-weight: 600; }
+h3 { font-size: 1rem; font-weight: 600; }
+h4 { font-size: 0.9375rem; font-weight: 600; }
+h6 { font-size: 0.8125rem; font-weight: 600; color: var(--muted); letter-spacing: 0.01em; }
 /* tabular figures everywhere data lines up in columns */
 [data-testid="stTable"] td, [data-testid="stDataFrame"], .pacer-stat .n, [data-testid="stMetricValue"] {
   font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1;
@@ -54,28 +47,28 @@ a:hover { text-decoration: underline; }
 /* Data / mono */
 [data-testid="stMetricValue"], .pacer-mono, code, pre, [data-testid="stDataFrame"],
 [data-testid="stTable"], .stDataFrame, .stCode {
-  font-family: 'JetBrains Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums;
+  font-family: 'IBM Plex Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
 }
-[data-testid="stMetricLabel"] { color: var(--muted); font-family: 'Mona Sans Variable', 'Mona Sans', 'Inter', system-ui, sans-serif; font-size: 0.82rem; }
-[data-testid="stMetricDelta"] { font-family: 'JetBrains Mono', monospace; }
+[data-testid="stMetricLabel"] { color: var(--muted); font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif; font-size: 0.82rem; }
+[data-testid="stMetricDelta"] { font-family: 'IBM Plex Mono', monospace; }
 
-/* Metric -> defined tile (border + soft elevation) */
+/* Metric -> one card style: hairline border + faint elevation */
 [data-testid="stMetric"] {
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.85rem 1rem;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.1rem;
   box-shadow: var(--shadow);
 }
 [data-testid="stMetricValue"] {
-  font-family: 'Mona Sans Variable', 'Mona Sans', 'Inter', system-ui, sans-serif; font-size: 1.7rem; font-weight: 600; color: var(--text);
+  font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif; font-size: 1.5rem; font-weight: 600; color: var(--text);
 }
 
 /* Sidebar -- flat, a single hairline divider */
 [data-testid="stSidebar"] { background: var(--surface); border-right: 1px solid var(--border); }
 [data-testid="stSidebar"] .block-container { padding-top: 1rem; }
 /* config hierarchy: h3 = group (prominent, separated), h6 = sub-group (quiet) */
-[data-testid="stSidebar"] h3 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.07em;
-  color: var(--text); font-family: 'Mona Sans Variable', 'Mona Sans', 'Inter', system-ui, sans-serif; font-weight: 700; margin: 1.2rem 0 0.4rem; }
-[data-testid="stSidebar"] h6 { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em;
+[data-testid="stSidebar"] h3 { font-size: 0.82rem; letter-spacing: 0.01em;
+  color: var(--text); font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif; font-weight: 700; margin: 1.2rem 0 0.4rem; }
+[data-testid="stSidebar"] h6 { font-size: 0.76rem; letter-spacing: 0.01em;
   color: var(--muted); font-weight: 600; margin: 0.75rem 0 0.1rem; }
 [data-testid="stSidebar"] [data-testid="stWidgetLabel"] p { font-size: 0.86rem; }
 
@@ -91,13 +84,13 @@ a:hover { text-decoration: underline; }
 [data-testid="stSidebar"] div[role="radiogroup"] > label:hover { color: var(--text); background: var(--surface-2); }
 [data-testid="stSidebar"] div[role="radiogroup"] > label > div:first-child { display: none; }  /* hide radio dot */
 [data-testid="stSidebar"] div[role="radiogroup"] > label:has(input:checked) {
-  color: var(--text); font-weight: 700; background: var(--accent-soft); border-left-color: var(--accent);
+  color: var(--text); font-weight: 600; background: var(--accent-soft); border-left-color: var(--accent);
 }
 
-/* Buttons -- flat bordered; primary is solid accent */
+/* Buttons -- flat bordered; primary is solid ink */
 .stButton > button, .stDownloadButton > button {
   border: 1px solid var(--border); background: var(--surface); color: var(--text);
-  border-radius: var(--radius-pill); font-weight: 700; font-size: 0.9rem; padding: 0.4rem 1.1rem; transition: all 0.12s ease;
+  border-radius: var(--radius-sm); font-weight: 600; font-size: 0.9rem; padding: 0.45rem 1.1rem; transition: all 0.12s ease;
 }
 .stButton > button:hover, .stDownloadButton > button:hover { color: var(--accent-ink); border-color: var(--accent); }
 .stButton > button:active, .stDownloadButton > button:active { background: var(--surface-2); }
@@ -110,10 +103,10 @@ a:hover { text-decoration: underline; }
 /* Inputs -- flat, hairline border */
 .stTextInput input, .stNumberInput input, [data-baseweb="input"], [data-baseweb="select"] > div,
 .stTextArea textarea {
-  background: var(--surface) !important; color: var(--text); border: 1px solid var(--border) !important; border-radius: var(--radius-pill);
+  background: var(--surface) !important; color: var(--text); border: 1px solid var(--border) !important; border-radius: var(--radius-sm);
 }
-[data-baseweb="input"], [data-baseweb="select"] > div { border-radius: var(--radius-pill); }
-.stTextArea textarea { border-radius: var(--radius); }
+[data-baseweb="input"], [data-baseweb="select"] > div { border-radius: var(--radius-sm); }
+.stTextArea textarea { border-radius: var(--radius-sm); }
 .stNumberInput button { background: var(--surface); border: 1px solid var(--border); color: var(--muted); }
 .stNumberInput button:hover { color: var(--accent-ink); }
 [data-baseweb="slider"] div[role="slider"] { background: var(--accent); }
@@ -130,7 +123,7 @@ a:hover { text-decoration: underline; }
 [data-baseweb="tab-highlight"] { background: var(--accent); height: 2px; }
 [data-baseweb="tab-border"] { background: transparent; height: 0; }
 
-/* Expander -- defined panel */
+/* Expander -- one card style */
 [data-testid="stExpander"] { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; box-shadow: var(--shadow); }
 [data-testid="stExpander"] summary { color: var(--text); font-weight: 600; }
 [data-testid="stExpander"] summary:hover { color: var(--accent-ink); }
@@ -138,7 +131,7 @@ a:hover { text-decoration: underline; }
 /* DataFrame / table -- flat bordered */
 [data-testid="stDataFrame"] { border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
 [data-testid="stTable"] table { border-color: var(--border); }
-[data-testid="stTable"] thead th { background: var(--surface-2); color: var(--muted); font-family: 'Mona Sans Variable', 'Mona Sans', 'Inter', system-ui, sans-serif; font-weight: 600; }
+[data-testid="stTable"] thead th { background: var(--surface-2); color: var(--muted); font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif; font-weight: 600; }
 
 /* Progress -- flat track, accent fill */
 [data-testid="stProgress"] > div { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-pill); }
@@ -154,8 +147,8 @@ pre, code, .stCode { background: var(--surface-2) !important; color: var(--text)
 #MainMenu, [data-testid="stToolbar"], [data-testid="stDecoration"], footer { display: none !important; }
 [data-testid="stHeader"] { background: transparent; height: 0; }
 
-/* Accessibility: visible keyboard focus (WCAG 2.4.7). The borderless soft
-   controls strip the default outline, so keyboard users need an explicit ring. */
+/* Accessibility: visible keyboard focus (WCAG 2.4.7). The flat controls strip the
+   default outline, so keyboard users need an explicit ring. */
 .stButton > button:focus-visible, .stDownloadButton > button:focus-visible,
 .stNumberInput button:focus-visible,
 .stTextInput input:focus-visible, .stNumberInput input:focus-visible, .stTextArea textarea:focus-visible,
@@ -190,44 +183,46 @@ div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"]:f
   border-bottom: 1px solid var(--border);
   padding: 0.7rem 1rem 0.75rem; margin-bottom: 1rem;
 }
-.pacer-title { font-family: 'Mona Sans Variable', 'Mona Sans', 'Inter', system-ui, sans-serif; font-weight: 700; font-size: 1.28rem; color: var(--text); line-height: 1.05; letter-spacing: -0.02em; }
+.pacer-title { font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif; font-weight: 700; font-size: 1.24rem; color: var(--text); line-height: 1.05; letter-spacing: -0.02em; }
 .pacer-title .dot { color: var(--accent); }
 .pacer-subtitle { color: var(--muted); font-size: 0.78rem; }
-.pacer-build { font-family: 'JetBrains Mono', monospace; color: var(--muted); font-size: 0.74rem; text-align: right; line-height: 1.5; }
+.pacer-build { font-family: 'IBM Plex Mono', monospace; color: var(--muted); font-size: 0.74rem; text-align: right; line-height: 1.5; }
 .pacer-build b { color: var(--text); font-weight: 600; }
 
 /* Hero -- a defined panel with a thin accent top rule */
 .pacer-hero { position: relative; border-radius: var(--radius); overflow: hidden; padding: 2.1rem 2.1rem; margin: 0.2rem 0 1.4rem 0;
   background: var(--surface); color: var(--text); border: 1px solid var(--border); border-top: 2px solid var(--accent);
   box-shadow: var(--shadow); }
-.pacer-hero .eyebrow { font-family: 'Mona Sans Variable', 'Mona Sans', 'Inter', system-ui, sans-serif; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-ink); font-weight: 600; }
-.pacer-hero h1 { color: var(--text); font-size: 2.05rem; font-weight: 700; margin: 0.4rem 0 0.3rem 0; line-height: 1.08; }
+.pacer-hero .eyebrow { font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif; font-size: 0.74rem; letter-spacing: 0.01em; color: var(--accent-ink); font-weight: 600; }
+.pacer-hero h1 { color: var(--text); font-size: 1.875rem; font-weight: 600; margin: 0.4rem 0 0.3rem 0; line-height: 1.12; }
 .pacer-hero p { color: var(--muted); font-size: 1.0rem; max-width: 760px; margin: 0; line-height: 1.55; }
 .pacer-hero .tags { margin-top: 1.1rem; display: flex; gap: 0.5rem; flex-wrap: wrap; }
-.pacer-hero .tag { font-family: 'JetBrains Mono', monospace; font-size: 0.74rem; padding: 0.25rem 0.7rem; border-radius: var(--radius-pill);
+.pacer-hero .tag { font-family: 'IBM Plex Mono', monospace; font-size: 0.74rem; padding: 0.25rem 0.7rem; border-radius: var(--radius-pill);
   background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
 
-/* Section label + lead -- a clean, quiet eyebrow (not a shouty mono tag) */
-.pacer-kicker { font-family: 'Mona Sans Variable', 'Mona Sans', 'Inter', system-ui, sans-serif; font-size: 0.72rem; letter-spacing: 0.06em; font-weight: 600;
-  text-transform: uppercase; color: var(--muted); margin: 0.4rem 0 0.5rem; }
+/* Section label + lead -- a quiet eyebrow, sentence case */
+.pacer-kicker { font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif; font-size: 0.74rem; letter-spacing: 0.01em; font-weight: 600;
+  color: var(--muted); margin: 0.4rem 0 0.5rem; }
 .pacer-lead { color: var(--muted); font-size: 0.98rem; line-height: 1.55; margin: 0.2rem 0 0.9rem 0; }
 
-/* Stat tile -- defined (border + soft elevation); label bottom-aligns across a row */
+/* Stat tile -- one card style; label bottom-aligns across a row */
 .pacer-stat { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius);
-  background: var(--surface); padding: 1.05rem 1.1rem; height: 100%; box-shadow: var(--shadow);
-  transition: box-shadow 0.14s ease, border-color 0.14s ease; }
-.pacer-stat:hover { border-color: var(--accent); box-shadow: var(--shadow-hover); }
-.pacer-stat .n { font-family: 'Mona Sans Variable', 'Mona Sans', 'Inter', system-ui, sans-serif; font-variant-numeric: tabular-nums;
-  font-size: 1.7rem; font-weight: 700; color: var(--text); line-height: 1.15; letter-spacing: -0.02em; }
+  background: var(--surface); padding: 1rem 1.1rem; height: 100%; box-shadow: var(--shadow);
+  transition: border-color 0.14s ease; }
+.pacer-stat:hover { border-color: var(--muted); }
+.pacer-stat .n { font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif; font-variant-numeric: tabular-nums;
+  font-size: 1.5rem; font-weight: 600; color: var(--text); line-height: 1.15; letter-spacing: -0.01em; }
 .pacer-stat .l { color: var(--muted); font-size: 0.8rem; margin-top: auto; padding-top: 0.4rem; line-height: 1.35; }
 .pacer-stat.ok .n { color: var(--ok); }
 .pacer-stat.danger .n { color: var(--danger); }
 .pacer-stat.caution .n { color: var(--caution); }
+/* the single hero figure -- larger, so one number leads and the rest stay quiet */
+.pacer-stat.hero .n { font-size: 2.4rem; font-weight: 700; }
 
-/* Content card -- defined (border + soft elevation) */
+/* Content card -- one card style */
 .pacer-card { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
-  padding: 1.15rem 1.2rem; height: 100%; box-shadow: var(--shadow); transition: box-shadow 0.14s ease, border-color 0.14s ease; }
-.pacer-card:hover { border-color: var(--accent); box-shadow: var(--shadow-hover); }
+  padding: 1.15rem 1.2rem; height: 100%; box-shadow: var(--shadow); transition: border-color 0.14s ease; }
+.pacer-card:hover { border-color: var(--muted); }
 .pacer-card h4 { margin: 0 0 0.5rem 0; font-size: 0.98rem; }
 .pacer-card ul { margin: 0.2rem 0 0 1.05rem; padding: 0; }
 .pacer-card li { color: var(--muted); font-size: 0.86rem; margin: 0.25rem 0; line-height: 1.45; }
@@ -238,21 +233,21 @@ div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"]:f
 
 /* Chips -- flat bordered pills */
 .pacer-chip { display: inline-block; padding: 0.16rem 0.7rem; border-radius: var(--radius-pill); font-size: 0.72rem;
-  font-family: 'JetBrains Mono', monospace; border: 1px solid var(--border); color: var(--muted); background: var(--surface-2); }
+  font-family: 'IBM Plex Mono', monospace; border: 1px solid var(--border); color: var(--muted); background: var(--surface-2); }
 .pacer-chip.ok { color: var(--ok); }
 .pacer-chip.danger { color: var(--danger); }
 .pacer-chip.caution { color: var(--caution); }
 .pacer-chip.accent { color: var(--accent-ink); }
 
 .pacer-foot { color: var(--muted); font-size: 0.76rem; margin-top: 2.2rem; padding-top: 0.9rem;
-  font-family: 'JetBrains Mono', monospace; border-top: 1px solid var(--border); }
+  font-family: 'IBM Plex Mono', monospace; border-top: 1px solid var(--border); }
 
 /* Opening loading splash (shown while the analysis runs on first open) */
 .pacer-loading { text-align: center; padding: 3rem 1rem 1.4rem; }
 .pacer-loading .ring { width: 44px; height: 44px; margin: 0 auto 1.2rem; border-radius: 50%;
   border: 3px solid var(--border); border-top-color: var(--accent); animation: pacer-spin 0.9s linear infinite; }
 @keyframes pacer-spin { to { transform: rotate(360deg); } }
-.pacer-loading .brand { font-family: 'Mona Sans Variable', 'Mona Sans', 'Inter', system-ui, sans-serif; font-weight: 700; font-size: 2rem;
+.pacer-loading .brand { font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif; font-weight: 700; font-size: 2rem;
   letter-spacing: -0.02em; color: var(--text); }
 .pacer-loading .brand .dot { color: var(--accent); }
 .pacer-loading .rule { width: 56px; height: 3px; background: var(--accent); border-radius: 2px; margin: 0.9rem auto 1.1rem; }
@@ -263,7 +258,7 @@ div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"]:f
 .pacer-loading .col:nth-child(2) { animation-delay: 0.45s; }
 .pacer-loading .col:nth-child(3) { animation-delay: 0.8s; }
 @keyframes pacer-fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-.pacer-loading .col .n { font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; color: var(--accent-ink); margin-bottom: 0.35rem; }
+.pacer-loading .col .n { font-family: 'IBM Plex Mono', monospace; font-size: 0.78rem; color: var(--accent-ink); margin-bottom: 0.35rem; }
 .pacer-loading .col h4 { font-size: 1rem; margin: 0 0 0.4rem; color: var(--text); }
 .pacer-loading .col p { color: var(--muted); font-size: 0.86rem; line-height: 1.5; margin: 0; }
 @media (max-width: 680px) { .pacer-loading .cols { flex-direction: column; gap: 1.1rem; } }
