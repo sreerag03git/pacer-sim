@@ -2112,6 +2112,8 @@ def _page_credibility() -> None:
     hc1.markdown('<div class="pacer-card"><h4>Signing &amp; replay protection</h4><ul>'
                  '<li>Beacon frames carry an HMAC-SHA256 tag over {payload, rolling counter, 5-min time window}.</li>'
                  '<li>A device rejects a stale counter or an out-of-window timestamp, so a captured frame cannot be replayed.</li>'
+                 '<li>Reference construction (RFC 2104 / FIPS 198-1) and the RFC 4231 HMAC-SHA256 known-answer vector are '
+                 'test-covered in <code>engine/beacon_auth.py</code> / <code>tests/test_beacon_auth.py</code>.</li>'
                  '<li>Guidance can only <b>reduce</b> a device\'s cap -- a forged or spoofed Beacon cannot raise load.</li>'
                  '</ul></div>', unsafe_allow_html=True)
     hc2.markdown('<div class="pacer-card"><h4>Hardware-in-the-loop interface</h4><ul>'
