@@ -424,7 +424,7 @@ def _impact_bar(theme: str) -> go.Figure:
             orientation="h", marker_color=sev[color_name],
         ))
     fig.update_layout(title="Fuse blow-outs out of 200 restorations (project deck)",
-                      barmode="group", xaxis_title="blow-outs / 200", legend_title_text="")
+                      barmode="group", xaxis_title="blow-outs per 200 restorations", legend_title_text="")
     return fig
 
 
@@ -442,6 +442,9 @@ def _page_impact() -> None:
     ])
     st.plotly_chart(_impact_bar(st.session_state.theme), width='stretch',
                     theme=None, config={"displaylogo": False, "displayModeBar": False})
+    st.caption("Project-deck figures (per 200 restorations), shown for reference. The live Simulator runs "
+               "120 Monte-Carlo trials per mode and reproduces the same baseline → PACER collapse; the "
+               "Credibility page reconciles deck vs engine side by side.")
     st.markdown("#### At 1,000 protected transformers")
     _stat_tiles([
         ("2.4-3.6 million", "customer-hours of outage avoided every summer", "ok"),
