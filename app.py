@@ -926,6 +926,7 @@ def _fig_3d_mode_compare(trials, theme):
                              showscale=False, opacity=0.16, name="fuse melts",
                              colorscale=[[0, sem["danger"]], [1, sem["danger"]]], hoverinfo="skip"))
     fig.update_layout(title="Worst-phase load, three controllers (3D)", margin=dict(l=0, r=0, t=36, b=0),
+                      showlegend=False,  # modes are already labelled on the y-axis; caption names the fuse-melt plane
                       scene=dict(xaxis=dict(title="minutes from restoration", **_scene_axis(sem)),
                                  yaxis=dict(title="", tickvals=list(range(len(_MODE_ORDER))),
                                             ticktext=[_MODE_LABEL[mv] for mv in _MODE_ORDER], **_scene_axis(sem)),
@@ -944,7 +945,7 @@ def _fig_3d_restore_surface(trials, theme):
     fig = themed_figure(theme, height=460)
     fig.add_trace(go.Surface(x=x, y=list(range(len(labels))), z=tr.appliance_load_kw.T,
                              colorscale="Viridis", showscale=True, colorbar=dict(title="kW", thickness=10)))
-    fig.update_layout(title="Restart load by appliance type (3D surface, baseline)", margin=dict(l=0, r=0, t=36, b=0),
+    fig.update_layout(title="Restart load by appliance (3D surface)", margin=dict(l=0, r=0, t=36, b=0),
                       scene=dict(xaxis=dict(title="minutes from restoration", **_scene_axis(sem)),
                                  yaxis=dict(title="", tickvals=list(range(len(labels))), ticktext=labels, **_scene_axis(sem)),
                                  zaxis=dict(title="served kW", **_scene_axis(sem)),
