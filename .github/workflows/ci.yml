@@ -1,0 +1,40 @@
+name: CI
+
+# Protects engine correctness through further edits: the physics-invariant tests
+# plus the golden regression that locks the headline numbers (tests/golden_seed7.json).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  tests:
+    # Windows + pinned numpy/scipy on purpose. The golden test asserts byte-identical
+    # engine output, and the engine's transcendentals (IEC 60076-7 thermal 2**x, the
+    # complex exp in the four-wire load flow, the gG least-squares fit) can differ in
+    # the last ULP across OS and library builds. The fixture was generated on Windows
+    # with numpy 2.5.1 / scipy 1.18.0, so we reproduce exactly that here -- otherwise a
+    # correct engine could still fail the byte-identical check on a different runner.
+    # After an *intended* engine change, re-baseline with `python -m tests._make_golden`
+    # and bump the pins below if the toolchain moved.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install test dependencies
+        # The engine package needs only numpy + scipy (see requirements.txt); the UI
+        # stack (streamlit/plotly/pandas) is not imported by the tests.
+        run: python -m pip install --upgrade pip numpy==2.5.1 scipy==1.18.0 pytest
+
+      - name: Syntax-check the whole repo (UI is not imported by the tests)
+        run: python -m compileall -q app.py engine theme tests
+
+      - name: Run engine + golden regression tests
+        run: python -m pytest tests -q
