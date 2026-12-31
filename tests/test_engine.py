@@ -603,6 +603,22 @@ def test_beacon_guidance_bounded_and_rate_limited() -> None:
     assert np.all(bk._phase_cap == 1.0)
 
 
+def test_feeder_per_home_upstream_impedance_spreads_with_distance() -> None:
+    """Each home sees its OWN upstream path impedance (source + cumulative nearer segments),
+    not one shared bus -- the physics Rule 4 senses: values span a real range, every home is
+    at least the source impedance, and along a phase the cumulative impedance rises near->far."""
+    from engine.grid import FeederModel
+
+    home_phase = np.tile([0, 1, 2], 80)                      # 240 homes, balanced across phases
+    fm = FeederModel(home_phase, v_ln=240.0, power_factor=0.95, rng=np.random.default_rng(0))
+    z = fm.home_upstream_impedance()
+    assert z.shape == (240,)
+    assert np.all(z >= fm.p.z_source_ohm - 1e-12)            # every home >= source impedance
+    assert z.max() > z.min()                                  # genuine spread, not a single bus
+    z0 = z[np.nonzero(home_phase == 0)[0]]                    # one phase in near->far appearance order
+    assert np.all(np.diff(z0) > 0)                            # strictly increasing with distance
+
+
 def test_fuse_gg_fit_and_tcc() -> None:
     """The surrogate fits the IEC gG envelope (least squares) within a factor of
     ~2 across the sustained-overload region and tightly at the 2x operating point;
@@ -734,6 +750,7 @@ def _run_standalone() -> int:
         test_build_devices_appliance_mix,
         test_fusebank_trips_on_sustained_overload_not_at_rating,
         test_beacon_guidance_bounded_and_rate_limited,
+        test_feeder_per_home_upstream_impedance_spreads_with_distance,
         test_fuse_gg_fit_and_tcc,
         test_inrush_bites_lockstep_not_staggered,
         test_per_phase_thermal_and_safety_flags,
