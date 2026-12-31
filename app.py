@@ -2292,6 +2292,15 @@ def _render_validation(theme: str) -> None:
         verdict = "all pass" if v7.get("all_pass") else f"{v7.get('failures')} fail"
         st.caption(f"Accessibility: {v7['pairs_checked']} colour-contrast pairs across both themes checked against "
                    f"{v7['standard']} -- {verdict} (scripts/validate_accessibility.py).")
+
+    files = sorted(_VDIR.glob("v*.json"))
+    if files:
+        with st.expander(f"Download the raw validation data ({len(files)} JSON files)"):
+            st.caption("Every committed validation result, exactly as scripts/validate_*.py wrote it.")
+            cols = st.columns(3)
+            for i, p in enumerate(files):
+                cols[i % 3].download_button(p.name, p.read_bytes(), file_name=p.name,
+                                            mime="application/json", key=f"dl_{p.name}")
     st.divider()
 
 
