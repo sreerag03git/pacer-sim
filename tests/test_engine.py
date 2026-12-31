@@ -419,6 +419,35 @@ def test_build_devices_deterministic_and_well_formed() -> None:
     assert abs(d1.home_vulnerable.mean() - cfg.vulnerable_fraction) < 0.03  # ~ configured share
 
 
+def test_solve_mv_delta_load_and_capacitor() -> None:
+    """MV element behaviour the headline validation checks numerically, pinned here with
+    no external solver: a balanced delta (line-to-line) load draws balanced source current,
+    and a shunt capacitor at a loaded bus raises its voltage versus the same feeder without."""
+    from engine.mv_feeder import MVFeederBuilder, solve_mv
+
+    v_ln = 2401.777
+    tanphi = float(np.tan(np.arccos(0.9)))
+    z = np.diag([0.2 + 0.5j] * 3) + 0.05j * (np.ones((3, 3)) - np.eye(3))  # symmetric, mild mutual
+
+    b = MVFeederBuilder(v_ln)
+    n = b.line(0, z)
+    b.delta(n, np.full(3, 300e3) * (1 + 1j * tanphi))
+    sol = solve_mv(b.build())
+    mags = np.abs(sol.i_src)
+    assert sol.converged
+    assert (mags.max() - mags.min()) / mags.mean() < 1e-4          # balanced delta -> balanced
+
+    def loaded(cap):
+        b = MVFeederBuilder(v_ln)
+        n = b.line(0, z)
+        b.wye(n, np.full(3, 700e3) * (1 + 1j * tanphi))
+        if cap:
+            b.shunt(n, [1j * (900e3 / 3) / v_ln ** 2] * 3)
+        return np.abs(solve_mv(b.build()).v_node[n])
+
+    assert np.all(loaded(cap=True) > loaded(cap=False))           # the cap lifts the voltage
+
+
 def test_fuse_gg_fit_and_tcc() -> None:
     """The surrogate fits the IEC gG envelope (least squares) within a factor of
     ~2 across the sustained-overload region and tightly at the 2x operating point;
@@ -540,6 +569,7 @@ def _run_standalone() -> int:
         test_monte_carlo_stats_and_determinism,
         test_config_is_immutable_and_with_mode_is_pure,
         test_build_devices_deterministic_and_well_formed,
+        test_solve_mv_delta_load_and_capacitor,
         test_fuse_gg_fit_and_tcc,
         test_inrush_bites_lockstep_not_staggered,
         test_per_phase_thermal_and_safety_flags,
