@@ -22,7 +22,7 @@ from engine.fuse import FuseBank, fit_gg_params, IEC_GG_GATES
 from engine.grid import FeederModel
 from engine.loadflow import nema_vuf, solve_feeder
 from engine.montecarlo import run_monte_carlo, run_sweep
-from engine.stats import clopper_pearson
+from engine.stats import clopper_pearson, two_proportion_z_test
 from engine.pacer_core import PacerController
 from engine.simulation import run_trial, scenario_structure
 from engine.thermal import (
@@ -468,6 +468,33 @@ def test_solve_mv_zip_voltage_dependent_loads() -> None:
     assert np.all(np.abs(const_z.v_node[n]) > np.abs(const_p.v_node[n]))              # constant-Z sags less
 
 
+def test_two_proportion_z_test_properties() -> None:
+    """The pooled two-sided z-test used for the Beacon-vs-PACER verdict: equal rates are
+    indistinguishable (z=0, p=1), a 0%-vs-100% gap is overwhelmingly significant, the sign
+    of z follows the direction (and p is symmetric), and zero trials are undefined."""
+    same = two_proportion_z_test(10, 200, 10, 200)
+    assert same.z == 0.0 and same.p_value == 1.0
+    assert two_proportion_z_test(0, 200, 0, 200).p_value == 1.0        # no variance, equal -> p=1
+    assert two_proportion_z_test(0, 200, 200, 200).p_value < 1e-6      # 0% vs 100%
+    a = two_proportion_z_test(5, 200, 40, 200)
+    b = two_proportion_z_test(40, 200, 5, 200)
+    assert abs(a.z + b.z) < 1e-9 and abs(a.p_value - b.p_value) < 1e-12  # sign flips, p equal
+    assert np.isnan(two_proportion_z_test(1, 0, 1, 10).p_value)         # zero trials -> undefined
+
+
+def test_precomputed_headline_matches_default_scenario() -> None:
+    """The committed instant-open headline loads for the app's default scenario (and is
+    accepted regardless of run count, since the precompute matches the *scenario*), but is
+    refused for any different scenario."""
+    from dataclasses import replace
+
+    from engine.precompute import DEFAULT_DEMO, load_precomputed
+
+    assert load_precomputed(DEFAULT_DEMO) is not None
+    assert load_precomputed(replace(DEFAULT_DEMO, mc_runs=5)) is not None              # run count ignored
+    assert load_precomputed(replace(DEFAULT_DEMO, homes=DEFAULT_DEMO.homes + 1)) is None  # different scenario
+
+
 def test_fuse_gg_fit_and_tcc() -> None:
     """The surrogate fits the IEC gG envelope (least squares) within a factor of
     ~2 across the sustained-overload region and tightly at the 2x operating point;
@@ -591,6 +618,8 @@ def _run_standalone() -> int:
         test_build_devices_deterministic_and_well_formed,
         test_solve_mv_delta_load_and_capacitor,
         test_solve_mv_zip_voltage_dependent_loads,
+        test_two_proportion_z_test_properties,
+        test_precomputed_headline_matches_default_scenario,
         test_fuse_gg_fit_and_tcc,
         test_inrush_bites_lockstep_not_staggered,
         test_per_phase_thermal_and_safety_flags,
