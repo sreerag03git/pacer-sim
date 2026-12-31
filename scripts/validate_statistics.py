@@ -76,7 +76,7 @@ def _figure(report: dict):
         n = c["n"]
         col = COLOR[mv]
         fig.add_trace(go.Scatter(
-            x=n + n[::-1], y=[h * 100 for h in c["ci_high"]] + [l * 100 for l in c["ci_low"]][::-1],
+            x=n + n[::-1], y=[h * 100 for h in c["ci_high"]] + [lo * 100 for lo in c["ci_low"]][::-1],
             fill="toself", fillcolor=col, opacity=0.12, line=dict(width=0),
             hoverinfo="skip", showlegend=False))
         fig.add_trace(go.Scatter(
