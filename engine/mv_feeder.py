@@ -88,6 +88,13 @@ class MVSolution:
             return float("nan")
         return float(np.abs(self.v_node[1:]).min())
 
+    def summary(self) -> str:
+        """One-glance solve report for logs/debugging (not used by the solver)."""
+        n = int(self.v_node.shape[0])
+        status = "converged" if self.converged else "NOT converged"
+        return (f"MVSolution: {n} nodes, {status} in {self.iters} iters, "
+                f"min|V|={self.v_min():.1f} V, max|I_src|={float(np.abs(self.i_src).max()):.1f} A")
+
 
 class MVFeederBuilder:
     """Append-only builder; nodes are created in parent-before-child order."""

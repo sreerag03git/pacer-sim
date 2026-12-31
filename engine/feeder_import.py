@@ -74,6 +74,13 @@ class TreeSolution:
             return float("nan")
         return float(np.abs(self.v_ln_abc).min())
 
+    def summary(self) -> str:
+        """One-glance solve report for logs/debugging (not used by the solver)."""
+        n = int(self.v_ln_abc.shape[0])
+        status = "converged" if self.converged else "NOT converged"
+        return (f"TreeSolution: {n} nodes, {status} in {self.iters} iters, "
+                f"min|V|={self.v_min():.1f} V, |I_n,src|={abs(self.i_src_neutral):.1f} A")
+
 
 def solve_tree(
     tree: TreeFeeder,
