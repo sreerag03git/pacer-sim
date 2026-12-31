@@ -2022,6 +2022,36 @@ def _validation_estimator_chart(v8, theme):
     return fig
 
 
+def _validation_loadflow_chart(v9, theme):
+    """Per-phase feeder voltage profile of the unbalanced restart: the engine's
+    four-wire sweep (one line per phase, by distance) with pandapower's independent
+    3-phase solver overlaid as open markers -- they overlap, so the markers sit on
+    the lines. Three phases separate because the load is unbalanced (A sags most)."""
+    cols = phase_colors(theme)
+    sem = semantic(theme)
+    p = v9["profile"]
+    zup = np.asarray(p["upstream_ohm"], dtype=float)
+    ph = np.asarray(p["phase"], dtype=int)
+    ve = np.asarray(p["v_engine"], dtype=float)
+    vp = np.asarray(p["v_pandapower"], dtype=float)
+    fig = themed_figure(theme, height=360)
+    names = {0: "A", 1: "B", 2: "C"}
+    palette = list(cols)[:3]
+    for q in range(3):
+        m = ph == q
+        if not m.any():
+            continue
+        order = np.argsort(zup[m])
+        fig.add_trace(go.Scatter(x=zup[m][order], y=ve[m][order], mode="lines",
+                                 name=f"engine phase {names[q]}", line=dict(color=palette[q], width=2)))
+    fig.add_trace(go.Scatter(x=zup, y=vp, mode="markers", name="pandapower runpp_3ph",
+                             marker=dict(color=sem["muted"], size=6, symbol="circle-open", line=dict(width=1))))
+    fig.update_layout(title="Feeder voltage profile, unbalanced restart -- two independent solvers overlap",
+                      xaxis_title="upstream path impedance (ohm, near -> far)",
+                      yaxis_title="line-to-neutral voltage (V)")
+    return fig
+
+
 def _render_validation(theme: str) -> None:
     v1, v2, v3, v4, v5 = (_load_validation(f"v{i}_results.json") for i in (1, 2, 3, 4, 5))
     st.markdown("#### Validation against measured data & standards (V1-V5)")
@@ -2097,6 +2127,21 @@ def _render_validation(theme: str) -> None:
             f"(95%), {good.get('decision_accuracy_pct')}% decisions correct. It degrades only when the voltage is poorly "
             "resolved (bottom bar) -- the honest requirement is adequate per-minute RMS averaging, which the design assumes. "
             "Reproduce: scripts/validate_estimator.py.")
+
+    v9 = _load_validation("v9_loadflow.json")
+    if v9 and v9.get("profile"):
+        st.markdown("##### Load-flow kernel benchmarked vs pandapower (V9)")
+        st.plotly_chart(_validation_loadflow_chart(v9, theme), width='stretch', theme=None, config=_chart_config())
+        unb = next((s for s in v9["scenarios"] if "unbalanced" in s["scenario"]), v9["scenarios"][0])
+        worst = max(s["max_abs_dev_v"] for s in v9["scenarios"])
+        st.caption(
+            "The engine's four-wire backward-forward sweep (`engine/loadflow.py`) checked node-for-node against "
+            "**pandapower's independent 3-phase solver** (`runpp_3ph`), on the engine's real per-segment feeder "
+            "impedances. The 4-wire model (phase self-impedance + a shared neutral) maps exactly to a sequence line "
+            f"Z0 = Z1 + 3Z_n, so the two should agree -- and they do to **<{worst * 1000:.0f} mV** across balanced, random "
+            f"and a deep unbalanced restart (down to {unb['v_min_engine']:.0f} V with {unb['neutral_current_a']:.0f} A neutral "
+            f"current and {unb['vuf_pct']:.1f}% unbalance), within the engine's own 8-iteration tolerance. The open markers "
+            "(pandapower) sit on the line (engine). Reproduce: scripts/validate_loadflow.py.")
 
     st.markdown(
         '<div class="pacer-card"><b>Honest scope (what these checks do and do not claim)</b><ul>'
