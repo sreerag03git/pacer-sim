@@ -2022,11 +2022,14 @@ def _validation_estimator_chart(v8, theme):
     return fig
 
 
-def _validation_loadflow_chart(v9, theme):
+def _validation_loadflow_chart(v9, theme,
+                               title="Feeder voltage profile, unbalanced restart -- three independent solvers overlap"):
     """Per-phase feeder voltage profile of the unbalanced restart: the engine's
     four-wire sweep (one line per phase, by distance) with two independent solvers
     overlaid as markers -- pandapower (sequence frame) and OpenDSS (explicit 4-wire)
-    both sit on the lines. Three phases separate because the load is unbalanced."""
+    both sit on the lines. Three phases separate because the load is unbalanced.
+    Reused for V9 (synthetic feeder) and V10 (real IEEE feeder); both JSONs share
+    the same `profile` shape."""
     cols = phase_colors(theme)
     sem = semantic(theme)
     p = v9["profile"]
@@ -2049,7 +2052,7 @@ def _validation_loadflow_chart(v9, theme):
                              marker=dict(color=sem["muted"], size=7, symbol="circle-open", line=dict(width=1))))
     fig.add_trace(go.Scatter(x=zup, y=vo, mode="markers", name="OpenDSS (4-wire)",
                              marker=dict(color=sem["danger"], size=6, symbol="x-thin", line=dict(width=1))))
-    fig.update_layout(title="Feeder voltage profile, unbalanced restart -- three independent solvers overlap",
+    fig.update_layout(title=title,
                       xaxis_title="upstream path impedance (ohm, near -> far)",
                       yaxis_title="line-to-neutral voltage (V)")
     return fig
@@ -2147,6 +2150,27 @@ def _render_validation(theme: str) -> None:
             f"neutral current and {unb['vuf_pct']:.1f}% unbalance), within the engine's own 8-iteration tolerance. A phase-frame "
             "sweep, a sequence-frame NR and an explicit-neutral solve landing on the same voltages confirms the sweep and the "
             "sequence mapping. Both solvers' markers sit on the engine lines. Reproduce: scripts/validate_loadflow.py.")
+
+    v10 = _load_validation("v10_ieee.json")
+    if v10 and v10.get("profile"):
+        fd = v10["feeder"]
+        st.markdown("##### Benchmarked on the IEEE European LV Test Feeder (V10)")
+        st.plotly_chart(_validation_loadflow_chart(
+            v10, theme, title="IEEE European LV feeder, A-heavy restart -- three independent solvers overlap"),
+            width='stretch', theme=None, config=_chart_config())
+        cs = next((s for s in v10["scenarios"] if "A-heavy" in s["label"]), v10["scenarios"][-1])
+        wpp, wod = v10["worst_dev_pandapower_v"], v10["worst_dev_opendss_v"]
+        st.caption(
+            f"The same three-solver cross-check on **real IEEE data**. pandapower bundles the **{fd['name']}** (IEEE PES) -- "
+            f"a {fd['total_buses']}-bus, four-wire, unbalanced LV network at {fd['v_ll']:.0f}/{fd['v_ln']:.0f} V, the engine's "
+            f"exact domain. The engine solves one radial route, so it runs the feeder's most heavily loaded **radial path** "
+            f"({fd['path_homes']} homes) built from the feeder's **real published cable impedances** (sequence r1/x1/r0/x0 "
+            f"mapped to z_s, z_n). Across the real load snapshot and two modeled post-outage restarts -- including a deep "
+            f"A-heavy restart down to {cs['v_min_engine']:.0f} V with {cs['neutral_current_a']:.0f} A neutral current and "
+            f"{cs['vuf_pct']:.1f}% unbalance -- the engine matches **pandapower to <{wpp * 1000:.0f} mV** (the exact "
+            f"sequence-mapped reference) and **OpenDSS to <{wod * 1000:.0f} mV** (its known small formulation offset, growing "
+            f"with stress); no-load is exact. Honest limit: the radial backbone, not the full {fd['total_buses']}-bus branched "
+            f"tree -- the engine is radial by design. Reproduce: scripts/validate_ieee_feeder.py.")
 
     st.markdown(
         '<div class="pacer-card"><b>Honest scope (what these checks do and do not claim)</b><ul>'
