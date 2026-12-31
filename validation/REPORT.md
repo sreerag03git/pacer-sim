@@ -264,6 +264,45 @@ averaging, which the design assumes. Surfaced in-app (V8 chart, Credibility page
 
 ---
 
+## V9 — Four-wire load-flow kernel vs pandapower  → done (agreement < 5 mV)
+
+The recurring "benchmark the load flow against OpenDSS / pandapower / an IEEE
+feeder" ask. The engine models one specific LV secondary, not a general feeder
+importer, so it cannot ingest the IEEE 13/34/123 cases directly — the honest,
+meaningful check is the **sweep kernel** (`engine/loadflow.py`, a backward-forward
+sweep) against an independent solver on the engine's *own* feeder. Reproduce:
+`python scripts/validate_loadflow.py` (needs `pandapower`, dev-only).
+
+**Key derivation.** The engine's 4-wire model — each phase carries its own series
+self-impedance z_s, a shared neutral carries −(Iₐ+I_b+I_c) through z_n, and each
+home's L-N voltage = phase-conductor node potential − neutral node potential, with
+no Carson mutuals — is **algebraically identical** to a 3-phase line with sequence
+impedances **Z1 = Z2 = z_s, Z0 = z_s + 3·z_n** (equivalently phase-frame self =
+z_s + z_n, mutual = z_n). Zero-sequence current returns through the neutral and
+sees the extra 3·z_n; positive/negative sequence sum to zero in the neutral and
+see only z_s. So pandapower's independent sequence-frame solver (`runpp_3ph`), set
+up with that mapping on the engine's real per-segment `FeederModel` impedances,
+should reproduce the engine node-for-node — and does:
+
+| scenario | V_min (engine / pp) | neutral current | VUF | max node deviation |
+|---|---|---|---|---|
+| balanced normal (2.5 kW/home) | 226.01 / 226.01 V | 0.8 A | 0.4 % | **0.0005 V** |
+| unbalanced A-heavy restart | 193.60 / 193.59 V | 284 A | 11.9 % | **0.0033 V** |
+| random heterogeneous | 215.02 / 215.02 V | 31.8 A | 1.6 % | **0.0042 V** |
+
+Agreement is **< 5 mV at every node** (≈ 0.002 % of 240 V, within the engine's own
+8-iteration convergence tolerance) across balanced, random, and a **deep
+unbalanced restart** that sags to 193.6 V with 284 A of neutral current and ~12 %
+voltage unbalance — i.e. the exact regime Rule 4 senses. This independently
+confirms (a) the backward-forward sweep is implemented correctly and (b) the
+four-wire neutral-shift physics is right, not just internally consistent. Surfaced
+in-app as the V9 per-phase voltage profile (pandapower markers land on the engine
+lines). What it does **not** do: import the IEEE test feeders or validate a
+branched/laterals topology — the engine is a single radial route (see the topology
+note in-app).
+
+---
+
 ## Findings / recommendations (for review — no code changed)
 
 1. **V3 fuse wording.** The fuse matches gG only near the ~2× operating point; it
@@ -295,19 +334,19 @@ change). All tracks are surfaced in-app on the Credibility page.
 0.01 %/30 000-trial number; V3/V5 relabelled for exactly what they validate; full
 fuse curve (2–10×) surfaced in-app; Beacon HMAC made a tested reference
 (`engine/beacon_auth.py`, RFC 2104 / RFC 4231 KAT); V6 Sobol (SALib); V7 WCAG
-contrast audit + fix; **V8 estimator-under-sensor-noise** (ACS712 / ZMPT101B).
+contrast audit + fix; **V8 estimator-under-sensor-noise** (ACS712 / ZMPT101B);
+**V9 load-flow kernel benchmarked vs pandapower** (< 5 mV, independent solver).
 Already in place before this round: **tested engine + CI**
 (`.github/workflows/ci.yml`, pytest on every push — green) and **per-node radial
 load-flow** (four-wire Kersting sweep, `engine/loadflow.py` — not single-bus).
 
 **Deferred — needs data, hardware, or a larger build (not faked):**
 
-- **Load-flow benchmark vs OpenDSS / IEEE 13/34/123 feeders.** The engine already
-  solves a per-node unbalanced radial feeder, but it models one specific LV
-  secondary, not a general feeder importer, so it cannot ingest the IEEE test
-  cases directly. A clean benchmark means validating the Kersting backward-forward
-  sweep *kernel* against a published case (or pandapower on a matched radial) with
-  careful model-matching — a focused next piece, not a wording change.
+- **IEEE 13/34/123 feeder import + OpenDSS cross-check (extends V9).** The sweep
+  *kernel* is now benchmarked against pandapower (V9, < 5 mV). What remains is a
+  general feeder *importer* so the published IEEE test cases run directly, a third
+  solver (OpenDSS) for a two-reference cross-check, and a branched/laterals
+  topology — the engine is a single radial route today. Larger builds, not wording.
 - **Second CLPU regime — India summer-AC dataset (DOAJ).** The engine is already
   AC-driven (42 °C restart), so this is a confirmation against that specific
   dataset; needs the data fetched/parsed.
