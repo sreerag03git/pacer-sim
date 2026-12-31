@@ -982,8 +982,10 @@ def _tab_methodology(theme):
         st.markdown(
             "- One-minute resolution averages out sub-minute transients such as motor inrush.\n"
             "- A single transformer is modelled; upstream (HV) dynamics are summarised by a source impedance.\n"
-            "- The LV feeder is one radial route (homes near->far on a single line); laterals and a branched tree "
-            "are not modelled, and the four-wire mode uses a shared-route per-segment impedance approximation.\n"
+            "- The Monte-Carlo runs on one radial route (homes near->far on a single line, four-wire shared-route "
+            "per-segment impedance). A branched-tree solver (`solve_tree`) that imports and solves a full laterals "
+            "topology is validated separately against the IEEE European LV feeder (V11, Credibility) but is not wired "
+            "into the Monte-Carlo path.\n"
             "- The published 200/25/1 figures are a sanity check, not a fit target; results are reported honestly (see README).\n"
             "- In this engine the Beacon shows no statistically significant benefit over PACER-only: PACER's local "
             "throttling already clears the fuse in cool conditions, and under heat the health-first Rule 7 overrides the Beacon.\n"
@@ -2058,6 +2060,36 @@ def _validation_loadflow_chart(v9, theme,
     return fig
 
 
+def _validation_branched_chart(v11, theme):
+    """Full branched feeder: every loaded node's L-N voltage vs its upstream impedance.
+    A tree is not one path, so this is a scatter (not connected lines) -- the engine's
+    tree solver (filled, by phase) with pandapower's full-tree solve (open circles) on
+    top. Voltage droops with electrical distance and the two solvers coincide at every
+    node across all the laterals."""
+    cols = phase_colors(theme)
+    sem = semantic(theme)
+    p = v11["profile"]
+    zup = np.asarray(p["upstream_ohm"], dtype=float)
+    ph = np.asarray(p["phase"], dtype=int)
+    ve = np.asarray(p["v_engine"], dtype=float)
+    vp = np.asarray(p["v_pandapower"], dtype=float)
+    fig = themed_figure(theme, height=360)
+    names = {0: "A", 1: "B", 2: "C"}
+    palette = list(cols)[:3]
+    for q in range(3):
+        m = ph == q
+        if not m.any():
+            continue
+        fig.add_trace(go.Scatter(x=zup[m], y=ve[m], mode="markers", name=f"engine phase {names[q]}",
+                                 marker=dict(color=palette[q], size=8)))
+    fig.add_trace(go.Scatter(x=zup, y=vp, mode="markers", name="pandapower (full tree)",
+                             marker=dict(color=sem["muted"], size=8, symbol="circle-open", line=dict(width=1.3))))
+    fig.update_layout(title="Full branched IEEE feeder (x3 surge) -- engine tree solver vs pandapower at every load",
+                      xaxis_title="upstream impedance to node (ohm, near -> far)",
+                      yaxis_title="line-to-neutral voltage (V)")
+    return fig
+
+
 def _render_validation(theme: str) -> None:
     v1, v2, v3, v4, v5 = (_load_validation(f"v{i}_results.json") for i in (1, 2, 3, 4, 5))
     st.markdown("#### Validation against measured data & standards (V1-V5)")
@@ -2170,7 +2202,28 @@ def _render_validation(theme: str) -> None:
             f"{cs['vuf_pct']:.1f}% unbalance -- the engine matches **pandapower to <{wpp * 1000:.0f} mV** (the exact "
             f"sequence-mapped reference) and **OpenDSS to <{wod * 1000:.0f} mV** (its known small formulation offset, growing "
             f"with stress); no-load is exact. Honest limit: the radial backbone, not the full {fd['total_buses']}-bus branched "
-            f"tree -- the engine is radial by design. Reproduce: scripts/validate_ieee_feeder.py.")
+            f"tree -- that full tree is V11 below. Reproduce: scripts/validate_ieee_feeder.py.")
+
+    v11 = _load_validation("v11_branched.json")
+    if v11 and v11.get("profile"):
+        fb = v11["feeder"]
+        st.markdown("##### Full branched feeder: the importer + tree solver (V11)")
+        st.plotly_chart(_validation_branched_chart(v11, theme), width='stretch', theme=None, config=_chart_config())
+        surge = next((s for s in v11["scenarios"] if s.get("load_scale") == 3.0), v11["scenarios"][-1])
+        chain, wpp = v11["chain_self_check_v"], v11["worst_dev_pandapower_v"]
+        wod = v11.get("worst_dev_opendss_v")
+        od_txt = f"; OpenDSS corroborates to <{wod * 1000:.0f} mV" if wod else ""
+        st.caption(
+            f"The last deferred load-flow item, now done. `engine/feeder_import.py` adds **`solve_tree`** -- the four-wire "
+            f"backward/forward sweep generalised from a single route to a full radial **tree** (a trunk with laterals) -- plus "
+            f"an importer that ingests a real feeder. It first reduces to the trusted `solve_feeder` on a chain to "
+            f"**{chain:.0e} V** (machine precision -- it shares the validated core, not a re-derivation), then imports and "
+            f"solves the **whole {fb['name']}**: all **{fb['lv_tree_nodes']} LV nodes**, every lateral, {fb['loads']} real "
+            f"per-phase loads. It reproduces pandapower's native full-tree 3-phase solve to **<{wpp * 1000:.2f} mV** at every "
+            f"load across the real snapshot and a deep x3 post-outage surge (down to {surge['v_min_engine']:.0f} V with "
+            f"{surge['neutral_current_a']:.0f} A neutral current){od_txt}. Honest scope: a radial tree with four-wire wye "
+            "loads (this LV feeder) -- not the MV IEEE 13/34/123 with their regulators, transformers and delta loads. "
+            "`solve_feeder` and the engine's golden Monte-Carlo path are byte-identical. Reproduce: scripts/validate_branched.py.")
 
     st.markdown(
         '<div class="pacer-card"><b>Honest scope (what these checks do and do not claim)</b><ul>'

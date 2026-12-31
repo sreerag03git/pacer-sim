@@ -196,6 +196,64 @@ def test_reactance_path_outputs_and_determinism() -> None:
     assert off.peak_neutral_a == 0.0 and off.max_vuf_pct == 0.0
 
 
+def test_solve_tree_matches_feeder_and_handles_branches() -> None:
+    """The branched solver (engine/feeder_import.solve_tree) reduces to the trusted
+    solve_feeder on a chain to machine precision, enforces its node-order precondition,
+    tolerates the empty tree, and splits a symmetric lateral pair to equal voltages."""
+    from engine.feeder_import import solve_tree, TreeFeeder
+
+    # (1) on a single chain it equals solve_feeder
+    rng = np.random.default_rng(3)
+    n = 25
+    hp = np.arange(n) % 3
+    zseg = (0.004 + 1j * 0.0016) * rng.uniform(0.5, 2.0, n)
+    p0 = rng.uniform(1500, 4000, n)
+    q0 = p0 * 0.3
+    sf = solve_feeder(hp, zseg, zseg, 0j, 0j, p0, q0, 0.0, 0.0, 240.0, max_iter=60, tol=1e-12)
+    parent = np.arange(-1, n)
+    z_s = np.concatenate([[0j], zseg])
+    pab = np.zeros((n + 1, 3))
+    qab = np.zeros((n + 1, 3))
+    for k in range(n):
+        pab[k + 1, hp[k]] = p0[k]
+        qab[k + 1, hp[k]] = q0[k]
+    st = solve_tree(TreeFeeder(parent, z_s, z_s.copy(), pab, qab, 240.0, list(range(n + 1))),
+                    max_iter=60, tol=1e-12)
+    v_tree = np.array([st.v_ln_abc[k + 1, hp[k]] for k in range(n)])
+    assert np.max(np.abs(v_tree - sf.v_home)) < 1e-9
+
+    # (2) nodes out of parent<child order raise rather than silently mis-solving
+    bad = TreeFeeder(np.array([1, -1]), np.array([0.5 + 0.2j, 0j]), np.array([0.3 + 0.1j, 0j]),
+                     np.array([[3000.0, 0, 0], [0, 0, 0]]), np.zeros((2, 3)), 240.0, [0, 1])
+    try:
+        solve_tree(bad)
+        raised = False
+    except ValueError:
+        raised = True
+    assert raised
+
+    # (3) the empty tree is tolerated (matches solve_tree's N==0 early return)
+    empty = TreeFeeder(np.array([], int), np.array([], complex), np.array([], complex),
+                       np.zeros((0, 3)), np.zeros((0, 3)), 240.0, [])
+    es = solve_tree(empty)
+    assert es.converged and np.isnan(es.v_min())
+
+    # (4) a branch splits correctly: identical laterals match; the heavier one sags more
+    z = 0.02 + 1j * 0.008
+    parent = np.array([-1, 0, 1, 1])          # head -> n1 -> {n2, n3}
+    z_s = np.array([0j, z, z, z])
+    z_n = 0.6 * z_s
+    pab = np.array([[0, 0, 0], [0, 0, 0], [5000.0, 0, 0], [5000.0, 0, 0]])
+    sym = solve_tree(TreeFeeder(parent, z_s, z_n, pab, np.zeros((4, 3)), 240.0, [0, 1, 2, 3]))
+    assert sym.converged
+    assert abs(sym.v_ln_abc[2, 0] - sym.v_ln_abc[3, 0]) < 1e-9   # symmetric laterals -> equal
+    assert abs(sym.v_ln_abc[2, 0]) < 239.0                       # genuine sag
+    pab2 = pab.copy()
+    pab2[3, 0] = 1000.0
+    asym = solve_tree(TreeFeeder(parent, z_s, z_n, pab2, np.zeros((4, 3)), 240.0, [0, 1, 2, 3]))
+    assert abs(asym.v_ln_abc[2, 0]) < abs(asym.v_ln_abc[3, 0])   # heavier lateral sags more
+
+
 def test_fuse_gg_fit_and_tcc() -> None:
     """The surrogate fits the IEC gG envelope (least squares) within a factor of
     ~2 across the sustained-overload region and tightly at the 2x operating point;
@@ -311,6 +369,7 @@ def _run_standalone() -> int:
         test_nema_vuf_hand_case,
         test_loadflow_neutral_rises_with_imbalance,
         test_reactance_path_outputs_and_determinism,
+        test_solve_tree_matches_feeder_and_handles_branches,
         test_fuse_gg_fit_and_tcc,
         test_inrush_bites_lockstep_not_staggered,
         test_per_phase_thermal_and_safety_flags,
