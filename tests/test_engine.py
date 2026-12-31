@@ -574,6 +574,35 @@ def test_fusebank_trips_on_sustained_overload_not_at_rating() -> None:
     assert hot.blown.all() and (hot.blow_minute >= 0).all()
 
 
+def test_beacon_guidance_bounded_and_rate_limited() -> None:
+    """Mode-C Beacon guidance only ever reduces load and never chatters: the hot-spot
+    target map is monotone non-increasing in temperature; one update() moves the per-phase
+    cap within the asymmetric rate limits (-tighten .. +relax) and stays in [0,1]; device
+    caps stay in [0,1]; and guidance hard-expires (cap -> 1) at the pacing-window end."""
+    from engine.beacon import Beacon, BeaconParams
+
+    cfg = Config(homes=120, seed=1)
+    dev = build_devices(cfg, np.random.default_rng(0))
+    bp = BeaconParams()
+    bk = Beacon(dev, cfg, melting_current_a=1.7 * cfg.rated_phase_current_a, params=bp)
+
+    targets = bk._phase_target_pu(np.array([90.0, 111.0, 125.0]))
+    assert np.all(np.diff(targets) <= 0.0) and targets.max() <= bp.hs_band_targets_pu[0]
+
+    cap0 = bk._phase_cap.copy()
+    bk.update(minute_since_restore=1, phase_current_prev_a=np.full(3, 10.0 * cfg.rated_phase_current_a),
+              hotspot_per_phase_c=np.full(3, 130.0), fuse_heat_prev_pct=np.full(3, 95.0))
+    d = bk._phase_cap - cap0
+    assert np.all(d <= bp.max_relax_step_per_min + 1e-12)
+    assert np.all(d >= -bp.max_tighten_step_per_min - 1e-12)
+    assert np.all((bk._phase_cap >= 0.0) & (bk._phase_cap <= 1.0))
+    assert np.all((bk.device_caps() >= 0.0) & (bk.device_caps() <= 1.0))
+
+    bk.update(minute_since_restore=bp.window_min, phase_current_prev_a=np.full(3, cfg.rated_phase_current_a),
+              hotspot_per_phase_c=np.full(3, 130.0), fuse_heat_prev_pct=np.full(3, 95.0))
+    assert np.all(bk._phase_cap == 1.0)
+
+
 def test_fuse_gg_fit_and_tcc() -> None:
     """The surrogate fits the IEC gG envelope (least squares) within a factor of
     ~2 across the sustained-overload region and tightly at the 2x operating point;
@@ -704,6 +733,7 @@ def _run_standalone() -> int:
         test_config_key_identifies_scenario,
         test_build_devices_appliance_mix,
         test_fusebank_trips_on_sustained_overload_not_at_rating,
+        test_beacon_guidance_bounded_and_rate_limited,
         test_fuse_gg_fit_and_tcc,
         test_inrush_bites_lockstep_not_staggered,
         test_per_phase_thermal_and_safety_flags,
