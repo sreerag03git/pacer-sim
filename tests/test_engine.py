@@ -619,6 +619,20 @@ def test_feeder_per_home_upstream_impedance_spreads_with_distance() -> None:
     assert np.all(np.diff(z0) > 0)                            # strictly increasing with distance
 
 
+def test_appliance_params_are_physical() -> None:
+    """Every appliance class carries physically sane PACER parameters: positive rated power,
+    a soft-start duty and back-off multiplier in (0,1], and a back-off floor in [0,1] -- so
+    Rules 3 and 5 can never command a device on or above full duty."""
+    from engine.appliances import ApplianceKind, params
+
+    for k in ApplianceKind:
+        p = params(k)
+        assert p.rated_kw > 0.0
+        assert 0.0 < p.soft_start_duty <= 1.0
+        assert 0.0 < p.backoff_multiplier <= 1.0
+        assert 0.0 <= p.backoff_floor <= 1.0
+
+
 def test_fuse_gg_fit_and_tcc() -> None:
     """The surrogate fits the IEC gG envelope (least squares) within a factor of
     ~2 across the sustained-overload region and tightly at the 2x operating point;
@@ -751,6 +765,7 @@ def _run_standalone() -> int:
         test_fusebank_trips_on_sustained_overload_not_at_rating,
         test_beacon_guidance_bounded_and_rate_limited,
         test_feeder_per_home_upstream_impedance_spreads_with_distance,
+        test_appliance_params_are_physical,
         test_fuse_gg_fit_and_tcc,
         test_inrush_bites_lockstep_not_staggered,
         test_per_phase_thermal_and_safety_flags,
