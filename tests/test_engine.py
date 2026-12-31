@@ -495,6 +495,37 @@ def test_precomputed_headline_matches_default_scenario() -> None:
     assert load_precomputed(replace(DEFAULT_DEMO, homes=DEFAULT_DEMO.homes + 1)) is None  # different scenario
 
 
+def test_ambient_series_diurnal_shape() -> None:
+    """The ambient driver is a bounded diurnal sinusoid between night and peak, peaking in
+    the afternoon (~15:00) and troughing pre-dawn -- so Rule 7's heat dose is driven by a
+    realistic temperature profile, not a constant."""
+    from engine.thermal import ambient_series
+
+    a = ambient_series(1440, 0, peak_c=42.0, night_c=28.0)   # one day from midnight
+    assert a.shape == (1440,)
+    assert 28.0 - 1e-9 <= a.min() and a.max() <= 42.0 + 1e-9
+    assert 14 * 60 <= int(np.argmax(a)) <= 16 * 60           # afternoon peak ~15:00
+    assert 2 * 60 <= int(np.argmin(a)) <= 6 * 60             # pre-dawn trough
+
+
+def test_run_sweep_is_well_formed() -> None:
+    """run_sweep returns a clean per-mode sensitivity curve: one point per swept value, all
+    three curves (rate / homes-dark / peak) populated, rates in [0,100], and PACER's blow-out
+    rate never exceeds Baseline's -- here at a 46 C point where lockstep Baseline collapses."""
+    from engine.montecarlo import run_sweep
+
+    vals = [46.0]
+    modes = [ControllerMode.BASELINE, ControllerMode.PACER]
+    cfg = Config(homes=200, seed=7, mc_runs=3, use_reactance=True, model_inrush=True, fuse_iec_gg=True)
+    sw = run_sweep(cfg, "ambient_peak_c", vals, modes=modes)
+    assert sw.values == vals
+    for m in modes:
+        assert len(sw.rate_pct[m]) == len(sw.homes_dark[m]) == len(sw.peak_pu[m]) == 1
+        assert all(0.0 <= x <= 100.0 for x in sw.rate_pct[m])
+    assert sw.rate_pct[ControllerMode.BASELINE][0] == 100.0             # lockstep collapses under heat
+    assert sw.rate_pct[ControllerMode.PACER][0] <= sw.rate_pct[ControllerMode.BASELINE][0]
+
+
 def test_fuse_gg_fit_and_tcc() -> None:
     """The surrogate fits the IEC gG envelope (least squares) within a factor of
     ~2 across the sustained-overload region and tightly at the 2x operating point;
@@ -620,6 +651,8 @@ def _run_standalone() -> int:
         test_solve_mv_zip_voltage_dependent_loads,
         test_two_proportion_z_test_properties,
         test_precomputed_headline_matches_default_scenario,
+        test_ambient_series_diurnal_shape,
+        test_run_sweep_is_well_formed,
         test_fuse_gg_fit_and_tcc,
         test_inrush_bites_lockstep_not_staggered,
         test_per_phase_thermal_and_safety_flags,
