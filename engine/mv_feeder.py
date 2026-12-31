@@ -167,16 +167,23 @@ class MVFeederBuilder:
         )
 
 
-def _node_injection(v: np.ndarray, f: MVFeeder) -> np.ndarray:
+def _node_injection(v: np.ndarray, f: MVFeeder, np_exp=0.0, nq_exp=0.0) -> np.ndarray:
     """Current drawn INTO local elements at each node (N,3), from present voltages.
 
-    Wye load: conj(S/V_lg). Delta load: conj(S/V_ll) converted to line currents.
-    Shunt: Y*V_lg (a capacitor Y=+jB draws leading current)."""
+    Wye load: conj(S/V_lg), optionally voltage-dependent (ZIP) --
+    S = P0*(|V|/Vln)^np_exp + jQ0*(|V|/Vln)^nq_exp (0 = constant power, the default;
+    1 = constant current; 2 = constant impedance). Delta load: conj(S/V_ll) (constant
+    power) converted to line currents. Shunt: Y*V_lg (a capacitor Y=+jB draws leading).
+    With np_exp = nq_exp = 0 this is byte-identical to the constant-power injection."""
     eps = _EPS_FRAC * f.v_ln  # collapsed-node guard, scaled to the voltage base
     inj = np.zeros_like(v)
     # wye (guard tiny |V| so a transient collapse doesn't blow up the division)
     big = np.abs(v) > eps
-    inj = np.where(big & (f.s_wye != 0), np.conj(f.s_wye / np.where(big, v, 1.0)), inj)
+    s_wye = f.s_wye
+    if np.any(np_exp) or np.any(nq_exp):            # voltage-dependent (ZIP) wye loads
+        frac = np.where(big, np.abs(v) / f.v_ln, 1.0)
+        s_wye = np.real(f.s_wye) * frac ** np_exp + 1j * (np.imag(f.s_wye) * frac ** nq_exp)
+    inj = np.where(big & (f.s_wye != 0), np.conj(s_wye / np.where(big, v, 1.0)), inj)
     # shunt admittance
     inj = inj + f.y_shunt * v
     # delta -> line currents, only where a node actually has a delta load
@@ -190,8 +197,13 @@ def _node_injection(v: np.ndarray, f: MVFeeder) -> np.ndarray:
     return inj
 
 
-def solve_mv(feeder: MVFeeder, max_iter: int = 100, tol: float = 1e-8) -> MVSolution:
-    """Unbalanced three-phase backward/forward sweep (Kersting generalised matrices)."""
+def solve_mv(feeder: MVFeeder, max_iter: int = 100, tol: float = 1e-8,
+             np_exp=0.0, nq_exp=0.0) -> MVSolution:
+    """Unbalanced three-phase backward/forward sweep (Kersting generalised matrices).
+
+    np_exp / nq_exp are optional ZIP (voltage-dependent) wye-load exponents -- scalar or
+    per-node, length N: 0 = constant power (default), 1 = constant current, 2 = constant
+    impedance. The default (both 0) is byte-identical to the constant-power solver."""
     parent = feeder.parent
     n = feeder.n_nodes
     if n == 0:
@@ -202,6 +214,12 @@ def solve_mv(feeder: MVFeeder, max_iter: int = 100, tol: float = 1e-8) -> MVSolu
         raise ValueError("MVFeeder nodes must be in parent-before-child (BFS) order, "
                          "with every non-root parent a valid earlier node (0 <= parent < k)")
     max_iter = max(int(max_iter), 1)
+    np_exp = np.asarray(np_exp, dtype=float)
+    nq_exp = np.asarray(nq_exp, dtype=float)
+    if np_exp.ndim == 1:                            # per-node exponent -> column to broadcast over (N,3)
+        np_exp = np_exp[:, None]
+    if nq_exp.ndim == 1:
+        nq_exp = nq_exp[:, None]
 
     vsrc = feeder.v_ln * _SRC_UNIT
     A, B, D = feeder.A, feeder.B, feeder.D
@@ -215,7 +233,7 @@ def solve_mv(feeder: MVFeeder, max_iter: int = 100, tol: float = 1e-8) -> MVSolu
     it = 0
     i_branch = np.zeros((n, 3), complex)
     for it in range(1, max_iter + 1):
-        inj = _node_injection(v, feeder)
+        inj = _node_injection(v, feeder, np_exp, nq_exp)
         # backward: child-side branch current = node injection + sum of children (via D)
         i_branch = inj.copy()
         for k in range(n - 1, 0, -1):
