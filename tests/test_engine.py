@@ -667,6 +667,23 @@ def test_build_devices_vulnerable_flag_propagates_from_home() -> None:
     assert d.home_vulnerable.any() and not d.home_vulnerable.all()
 
 
+def test_run_trial_output_contract() -> None:
+    """A single trial returns a self-consistent, physical result: bounded counts, finite
+    time-series, monotone outage->restore->end timing, three fuse-heat phases, and no homes
+    dark unless the fuse actually blew."""
+    r = run_trial(Config(homes=120, seed=7).with_mode(ControllerMode.PACER), 0)
+    assert 0 <= r.homes_dark <= r.n_homes
+    assert 0 <= r.phases_blown <= 3
+    assert r.peak_pu > 0.0 and np.isfinite(r.peak_pu)
+    assert r.outage_start < r.restore_minute < r.total_minutes
+    for arr in (r.load_pu, r.hot_spot_c, r.rep_voltage, r.homes_online, r.phase_heat_pct):
+        assert np.all(np.isfinite(arr))
+    assert r.phase_heat_pct.shape[1] == 3
+    assert np.all((r.homes_online >= 0) & (r.homes_online <= r.n_homes))
+    if not r.blew:
+        assert r.homes_dark == 0 and r.phases_blown == 0 and r.blow_minute_abs == -1
+
+
 def test_fuse_gg_fit_and_tcc() -> None:
     """The surrogate fits the IEC gG envelope (least squares) within a factor of
     ~2 across the sustained-overload region and tightly at the 2x operating point;
@@ -803,6 +820,7 @@ def _run_standalone() -> int:
         test_clopper_pearson_widens_with_confidence,
         test_solve_tree_zip_voltage_dependent_loads,
         test_build_devices_vulnerable_flag_propagates_from_home,
+        test_run_trial_output_contract,
         test_fuse_gg_fit_and_tcc,
         test_inrush_bites_lockstep_not_staggered,
         test_per_phase_thermal_and_safety_flags,
