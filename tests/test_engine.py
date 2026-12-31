@@ -22,6 +22,7 @@ from engine.fuse import FuseBank, fit_gg_params, IEC_GG_GATES
 from engine.grid import FeederModel
 from engine.loadflow import nema_vuf, solve_feeder
 from engine.montecarlo import run_monte_carlo, run_sweep
+from engine.stats import clopper_pearson
 from engine.pacer_core import PacerController
 from engine.simulation import run_trial, scenario_structure
 from engine.thermal import (
@@ -351,6 +352,21 @@ def test_solve_mv_matches_scalar_and_handles_elements() -> None:
     assert abs(sol.v_node[l1, 0]) < abs(sol.v_node[l2, 0])            # heavier sags more
 
 
+def test_clopper_pearson_interval_properties() -> None:
+    """The exact-binomial CI brackets the point estimate, pins the degenerate ends,
+    narrows with more data at the same rate, and is undefined for zero trials -- the
+    guarantees the headline blow-out-rate interval (V1) relies on."""
+    ci = clopper_pearson(5, 100)
+    assert ci.low <= ci.proportion <= ci.high
+    assert 0.0 < ci.low and ci.high < 1.0
+    assert clopper_pearson(0, 50).low == 0.0            # no successes -> lower bound exactly 0
+    assert clopper_pearson(50, 50).high == 1.0          # all successes -> upper bound exactly 1
+    wide = clopper_pearson(1, 10)
+    tight = clopper_pearson(100, 1000)                  # same 10% rate, 100x the data
+    assert (wide.high - wide.low) > (tight.high - tight.low)
+    assert np.isnan(clopper_pearson(0, 0).proportion)   # zero trials -> undefined
+
+
 def test_fuse_gg_fit_and_tcc() -> None:
     """The surrogate fits the IEC gG envelope (least squares) within a factor of
     ~2 across the sustained-overload region and tightly at the 2x operating point;
@@ -468,6 +484,7 @@ def _run_standalone() -> int:
         test_reactance_path_outputs_and_determinism,
         test_solve_tree_matches_feeder_and_handles_branches,
         test_solve_mv_matches_scalar_and_handles_elements,
+        test_clopper_pearson_interval_properties,
         test_fuse_gg_fit_and_tcc,
         test_inrush_bites_lockstep_not_staggered,
         test_per_phase_thermal_and_safety_flags,
