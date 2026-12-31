@@ -2024,9 +2024,9 @@ def _validation_estimator_chart(v8, theme):
 
 def _validation_loadflow_chart(v9, theme):
     """Per-phase feeder voltage profile of the unbalanced restart: the engine's
-    four-wire sweep (one line per phase, by distance) with pandapower's independent
-    3-phase solver overlaid as open markers -- they overlap, so the markers sit on
-    the lines. Three phases separate because the load is unbalanced (A sags most)."""
+    four-wire sweep (one line per phase, by distance) with two independent solvers
+    overlaid as markers -- pandapower (sequence frame) and OpenDSS (explicit 4-wire)
+    both sit on the lines. Three phases separate because the load is unbalanced."""
     cols = phase_colors(theme)
     sem = semantic(theme)
     p = v9["profile"]
@@ -2034,6 +2034,7 @@ def _validation_loadflow_chart(v9, theme):
     ph = np.asarray(p["phase"], dtype=int)
     ve = np.asarray(p["v_engine"], dtype=float)
     vp = np.asarray(p["v_pandapower"], dtype=float)
+    vo = np.asarray(p.get("v_opendss", p["v_pandapower"]), dtype=float)
     fig = themed_figure(theme, height=360)
     names = {0: "A", 1: "B", 2: "C"}
     palette = list(cols)[:3]
@@ -2044,9 +2045,11 @@ def _validation_loadflow_chart(v9, theme):
         order = np.argsort(zup[m])
         fig.add_trace(go.Scatter(x=zup[m][order], y=ve[m][order], mode="lines",
                                  name=f"engine phase {names[q]}", line=dict(color=palette[q], width=2)))
-    fig.add_trace(go.Scatter(x=zup, y=vp, mode="markers", name="pandapower runpp_3ph",
-                             marker=dict(color=sem["muted"], size=6, symbol="circle-open", line=dict(width=1))))
-    fig.update_layout(title="Feeder voltage profile, unbalanced restart -- two independent solvers overlap",
+    fig.add_trace(go.Scatter(x=zup, y=vp, mode="markers", name="pandapower (sequence)",
+                             marker=dict(color=sem["muted"], size=7, symbol="circle-open", line=dict(width=1))))
+    fig.add_trace(go.Scatter(x=zup, y=vo, mode="markers", name="OpenDSS (4-wire)",
+                             marker=dict(color=sem["danger"], size=6, symbol="x-thin", line=dict(width=1))))
+    fig.update_layout(title="Feeder voltage profile, unbalanced restart -- three independent solvers overlap",
                       xaxis_title="upstream path impedance (ohm, near -> far)",
                       yaxis_title="line-to-neutral voltage (V)")
     return fig
@@ -2133,15 +2136,17 @@ def _render_validation(theme: str) -> None:
         st.markdown("##### Load-flow kernel benchmarked vs pandapower (V9)")
         st.plotly_chart(_validation_loadflow_chart(v9, theme), width='stretch', theme=None, config=_chart_config())
         unb = next((s for s in v9["scenarios"] if "unbalanced" in s["scenario"]), v9["scenarios"][0])
-        worst = max(s["max_abs_dev_v"] for s in v9["scenarios"])
+        worst = max(max(s["max_dev_pandapower_v"], s["max_dev_opendss_v"]) for s in v9["scenarios"])
+        worst_pp = max(s["max_dev_pandapower_v"] for s in v9["scenarios"])
         st.caption(
-            "The engine's four-wire backward-forward sweep (`engine/loadflow.py`) checked node-for-node against "
-            "**pandapower's independent 3-phase solver** (`runpp_3ph`), on the engine's real per-segment feeder "
-            "impedances. The 4-wire model (phase self-impedance + a shared neutral) maps exactly to a sequence line "
-            f"Z0 = Z1 + 3Z_n, so the two should agree -- and they do to **<{worst * 1000:.0f} mV** across balanced, random "
-            f"and a deep unbalanced restart (down to {unb['v_min_engine']:.0f} V with {unb['neutral_current_a']:.0f} A neutral "
-            f"current and {unb['vuf_pct']:.1f}% unbalance), within the engine's own 8-iteration tolerance. The open markers "
-            "(pandapower) sit on the line (engine). Reproduce: scripts/validate_loadflow.py.")
+            "The engine's four-wire backward-forward sweep (`engine/loadflow.py`) checked node-for-node against **two "
+            "independent solvers** on the engine's real per-segment feeder impedances: **pandapower** `runpp_3ph` (sequence "
+            "frame -- the 4-wire model maps exactly to a line with Z0 = Z1 + 3Z_n) and **OpenDSS** (explicit 4-wire, neutral "
+            f"kept). All three agree to **<{worst * 1000:.0f} mV** (the two closest to <{worst_pp * 1000:.0f} mV) across balanced, "
+            f"random and a deep unbalanced restart (down to {unb['v_min_engine']:.0f} V with {unb['neutral_current_a']:.0f} A "
+            f"neutral current and {unb['vuf_pct']:.1f}% unbalance), within the engine's own 8-iteration tolerance. A phase-frame "
+            "sweep, a sequence-frame NR and an explicit-neutral solve landing on the same voltages confirms the sweep and the "
+            "sequence mapping. Both solvers' markers sit on the engine lines. Reproduce: scripts/validate_loadflow.py.")
 
     st.markdown(
         '<div class="pacer-card"><b>Honest scope (what these checks do and do not claim)</b><ul>'

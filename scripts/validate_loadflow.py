@@ -1,4 +1,4 @@
-"""V9 -- four-wire load-flow kernel benchmark vs pandapower (independent solver).
+"""V9 -- four-wire load-flow kernel benchmark vs TWO independent solvers.
 
 The engine's load flow (engine/loadflow.py: solve_feeder) is a backward-forward
 sweep on a radial 4-wire feeder where each phase carries its own series self-
@@ -6,21 +6,28 @@ impedance z_s and a shared neutral carries -(Ia+Ib+Ic) through z_n, with the hom
 line-to-neutral voltage = phase-conductor potential - neutral potential. There are
 no Carson mutuals between conductors.
 
-That model is algebraically IDENTICAL to a 3-phase line with sequence impedances
-  Z1 = Z2 = z_s,   Z0 = z_s + 3*z_n
-(equivalently phase-frame self = z_s + z_n, mutual = z_n): zero-sequence current
-returns through the neutral and sees the extra 3*z_n, positive/negative sequence
-sum to zero in the neutral and see only z_s. So an independent sequence-based
-solver (pandapower's runpp_3ph) set up with that mapping should reproduce the
-engine's per-node voltages to solver tolerance -- a real cross-check of the sweep
-implementation, not an approximation.
+It is cross-checked against two independent solvers, by two different paths:
+
+  * pandapower runpp_3ph -- SEQUENCE frame. The engine's model is algebraically
+    identical to a 3-phase line with Z1 = Z2 = z_s, Z0 = z_s + 3*z_n (phase-frame
+    self = z_s + z_n, mutual = z_n): zero-sequence current returns through the
+    neutral and sees the extra 3*z_n; positive/negative sequence sum to zero in
+    the neutral and see only z_s.
+  * OpenDSS (OpenDSSDirect.py) -- EXPLICIT 4-wire. Each segment is a 4-conductor
+    line with the diagonal primitive matrix diag(z_s, z_s, z_s, z_n) and no
+    mutuals; the neutral is grounded only at the source and kept explicit, so
+    OpenDSS solves the neutral potential directly (no sequence translation).
+
+Agreement of all three -- a phase-frame sweep, a sequence-frame NR, and an
+explicit-neutral solve -- confirms both the sweep implementation and that the
+sequence mapping is exact, not an approximation.
 
 This benchmarks the engine's ACTUAL feeder: it extracts the real per-segment
 impedances, source impedance and phase layout from a FeederModel instance (the
-same objects the simulator solves every minute) and feeds them, unchanged, to
-both solvers. Pure validation; the engine is not modified.
+same objects the simulator solves every minute) and feeds them, unchanged, to all
+three solvers. Pure validation; the engine is not modified.
 
-    python scripts/validate_loadflow.py
+    python scripts/validate_loadflow.py   (needs pandapower + OpenDSSDirect.py)
 """
 from __future__ import annotations
 
@@ -106,19 +113,84 @@ def _pandapower_solve(fm: FeederModel, load_kw: np.ndarray):
     return v_home, bool(net["converged"])
 
 
+def _opendss_solve(fm: FeederModel, load_kw: np.ndarray):
+    """Same feeder, independent EXPLICIT 4-wire solve. Each segment is a 4-conductor
+    line with diagonal matrix diag(z_s,z_s,z_s,z_n), no mutuals; the neutral is
+    grounded only at the source and kept explicit. Returns per-home |V_LN| (route
+    order). No sequence translation -- a different modeling path from pandapower."""
+    import opendssdirect as dss
+    v_ln = fm._v_ln_eff
+    ll_kv = v_ln * SQRT3 / 1000.0
+    ln_kv = v_ln / 1000.0
+    z_seg = np.asarray(fm._z_seg, dtype=complex)
+    z_src = complex(fm._z_src)
+    rp = np.asarray(fm._route_phase, dtype=int)
+    p0 = load_kw[fm._route_order] * 1000.0
+    q0 = p0 * fm._tan_phi
+    n = rp.size
+
+    def _m4(z):  # 4x4 diagonal lower-triangle (ohm): phases a/b/c + neutral, no mutuals
+        r, x = z.real, z.imag
+        return (f"[{r} | 0 {r} | 0 0 {r} | 0 0 0 {r}]",
+                f"[{x} | 0 {x} | 0 0 {x} | 0 0 0 {x}]")
+
+    czero = "[0|0 0|0 0 0|0 0 0 0]"
+    cmds = ["Clear",
+            f"New Circuit.pacer basekv={ll_kv} pu=1.0 angle=0 phases=3 bus1=slack",
+            "Edit Vsource.source R1=1e-5 X1=1e-5 R0=1e-5 X0=1e-5",          # ideal source
+            "New Reactor.ng phases=1 bus1=slack.4 bus2=slack.0 R=1e-5 X=0"]  # ground neutral at source
+    rsrc, xsrc = _m4(z_src)
+    cmds.append(f"New Line.src bus1=slack.1.2.3.4 bus2=head.1.2.3.4 phases=4 length=1 units=km "
+                f"Rmatrix={rsrc} Xmatrix={xsrc} Cmatrix={czero}")
+    prev = "head"
+    for k in range(n):
+        R, X = _m4(z_seg[k])
+        nb = f"n{k}"
+        cmds.append(f"New Line.s{k} bus1={prev}.1.2.3.4 bus2={nb}.1.2.3.4 phases=4 length=1 units=km "
+                    f"Rmatrix={R} Xmatrix={X} Cmatrix={czero}")
+        # 1-phase constant-power load, home's phase to the LOCAL neutral node (.4).
+        # Vminpu low so it stays constant power at the deep sag (matches engine np=0).
+        cmds.append(f"New Load.l{k} bus1={nb}.{rp[k] + 1}.4 phases=1 conn=wye model=1 "
+                    f"kV={ln_kv} kW={p0[k] / 1000.0} kvar={q0[k] / 1000.0} Vminpu=0.7 Vmaxpu=1.3")
+        prev = nb
+    cmds += [f"Set voltagebases=[{ll_kv}]", "Calcvoltagebases",
+             "Set controlmode=off", "Set maxiterations=100", "Set maxcontroliter=100",
+             "Set algorithm=Newton",  # NR, matches the other solvers' formulation for constant-power loads
+             "Set tolerance=1e-9",     # default 1e-4 pu ~= 24 mV at 240 V -- tighten for a clean cross-check
+             "Solve mode=snap"]
+    for c in cmds:
+        dss.Text.Command(c)
+
+    v_home = np.empty(n)
+    for k in range(n):
+        dss.Circuit.SetActiveBus(f"n{k}")
+        volts = np.asarray(dss.Bus.Voltages())
+        nodes = list(dss.Bus.Nodes())
+        vc = volts[0::2] + 1j * volts[1::2]
+        vp = vc[nodes.index(rp[k] + 1)]
+        vn = vc[nodes.index(4)] if 4 in nodes else 0j
+        v_home[k] = abs(vp - vn)
+    return v_home, bool(dss.Solution.Converged())
+
+
 def _scenario(name: str, fm: FeederModel, load_kw: np.ndarray):
     v_eng, i_n, vuf, conv_e = _engine_solve(fm, load_kw)
     v_pp, conv_p = _pandapower_solve(fm, load_kw)
-    dev = np.abs(v_eng - v_pp)
+    v_od, conv_o = _opendss_solve(fm, load_kw)
+    dev_pp = np.abs(v_eng - v_pp)
+    dev_od = np.abs(v_eng - v_od)
     summary = {"scenario": name, "n_homes": int(load_kw.size),
                "engine_converged": bool(conv_e), "pandapower_converged": bool(conv_p),
+               "opendss_converged": bool(conv_o),
                "v_min_engine": round(float(v_eng.min()), 3),
                "v_min_pandapower": round(float(v_pp.min()), 3),
+               "v_min_opendss": round(float(v_od.min()), 3),
                "neutral_current_a": round(float(i_n), 2), "vuf_pct": round(float(vuf), 3),
-               "max_abs_dev_v": round(float(dev.max()), 4),
-               "mean_abs_dev_v": round(float(dev.mean()), 4),
-               "max_dev_pct": round(float((dev / v_eng).max() * 100), 4)}
-    return summary, v_eng, v_pp
+               "max_dev_pandapower_v": round(float(dev_pp.max()), 4),
+               "max_dev_opendss_v": round(float(dev_od.max()), 4),
+               "mean_dev_pandapower_v": round(float(dev_pp.mean()), 4),
+               "mean_dev_opendss_v": round(float(dev_od.mean()), 4)}
+    return summary, v_eng, v_pp, v_od
 
 
 def main() -> None:
@@ -135,38 +207,45 @@ def main() -> None:
     # Random heterogeneous load across the whole feeder.
     het = rng.uniform(0.5, 7.0, n)
 
-    s_bal, _, _ = _scenario("balanced normal (2.5 kW/home)", fm, bal)
-    s_unb, ve_unb, vp_unb = _scenario("unbalanced A-heavy restart", fm, unb)
-    s_het, _, _ = _scenario("random heterogeneous", fm, het)
+    s_bal, *_ = _scenario("balanced normal (2.5 kW/home)", fm, bal)
+    s_unb, ve_unb, vp_unb, vo_unb = _scenario("unbalanced A-heavy restart", fm, unb)
+    s_het, *_ = _scenario("random heterogeneous", fm, het)
     results = [s_bal, s_unb, s_het]
 
-    hdr = f"{'scenario':<30}{'Vmin eng':>10}{'Vmin pp':>10}{'In (A)':>9}{'VUF%':>8}{'max dev':>10}{'mean dev':>10}"
+    hdr = (f"{'scenario':<30}{'Vmin eng':>10}{'In (A)':>9}{'VUF%':>8}"
+           f"{'dev pp':>12}{'dev odss':>12}")
     print(hdr)
     for r in results:
-        print(f"{r['scenario']:<30}{r['v_min_engine']:>10.2f}{r['v_min_pandapower']:>10.2f}"
-              f"{r['neutral_current_a']:>9.1f}{r['vuf_pct']:>8.2f}{r['max_abs_dev_v']:>9.4f}V{r['mean_abs_dev_v']:>9.4f}V")
+        print(f"{r['scenario']:<30}{r['v_min_engine']:>10.2f}{r['neutral_current_a']:>9.1f}"
+              f"{r['vuf_pct']:>8.2f}{r['max_dev_pandapower_v'] * 1000:>9.2f} mV"
+              f"{r['max_dev_opendss_v'] * 1000:>9.2f} mV")
 
     # Per-node profile of the unbalanced restart (route order = near->far), for the
-    # in-app overlay: engine and pandapower on the same axes.
+    # in-app overlay: engine line with both solvers' markers on top of it.
     z_up = np.abs(fm._z_cum_upstream[fm._route_order])
     profile = {"label": "unbalanced A-heavy restart",
                "upstream_ohm": [round(float(z), 4) for z in z_up],
                "phase": [int(p) for p in fm._route_phase],
                "v_engine": [round(float(v), 2) for v in ve_unb],
-               "v_pandapower": [round(float(v), 2) for v in vp_unb]}
+               "v_pandapower": [round(float(v), 2) for v in vp_unb],
+               "v_opendss": [round(float(v), 2) for v in vo_unb]}
 
-    report = {"reference": "pandapower runpp_3ph (independent sequence-frame solver)",
-              "mapping": "engine 4-wire (phase self z_s + shared neutral z_n) == 3-ph line Z1=z_s, Z0=z_s+3*z_n",
+    report = {"references": ["pandapower runpp_3ph (sequence-frame NR)",
+                             "OpenDSS (OpenDSSDirect.py, explicit 4-wire)"],
+              "mapping": "engine 4-wire (phase self z_s + shared neutral z_n) == 3-ph line Z1=z_s, Z0=z_s+3*z_n; OpenDSS keeps the neutral explicit",
               "feeder": "engine FeederModel (use_reactance), real per-segment impedances",
               "v_ln": 240.0, "scenarios": results, "profile": profile}
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "v9_loadflow.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(f"\nwrote {OUT / 'v9_loadflow.json'}")
 
-    worst = max(r["max_abs_dev_v"] for r in results)
-    assert all(r["engine_converged"] and r["pandapower_converged"] for r in results), "a solver did not converge"
-    assert worst < 0.5, f"engine vs pandapower disagree by {worst} V -- investigate the model match"
-    print(f"self-check passed: worst-node agreement {worst:.4f} V across all scenarios.")
+    worst = max(max(r["max_dev_pandapower_v"], r["max_dev_opendss_v"]) for r in results)
+    assert all(r["engine_converged"] and r["pandapower_converged"] and r["opendss_converged"]
+               for r in results), "a solver did not converge"
+    # 50 mV guard: ~2x the engine's own 24 mV (1e-4 pu) tolerance, catches a real
+    # model break while allowing the tiny inter-solver formulation spread (<14 mV).
+    assert worst < 0.05, f"solvers disagree by {worst} V -- investigate the model match"
+    print(f"self-check passed: worst-node three-way agreement {worst * 1000:.2f} mV across all scenarios.")
 
 
 if __name__ == "__main__":
