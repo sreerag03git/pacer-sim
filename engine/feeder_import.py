@@ -27,7 +27,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from engine.loadflow import nema_vuf, _PHASE_ANGLE_DEG
+from engine.loadflow import _PHASE_ANGLE_DEG
 
 
 @dataclass
