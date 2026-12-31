@@ -34,7 +34,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
 
 from engine.config import Config, ControllerMode
-from engine.devices import build_devices
 from engine.pacer_core import PacerController
 
 OUT = Path(__file__).resolve().parents[1] / "validation"
@@ -61,7 +60,6 @@ def _run_scenario(gain_v_pct, gain_i_pct, sig_v_frac, sig_i_amp, z_true, i_traj,
     given sensor-noise model; return per-device Z_est, Vnorm_est, stress_est."""
     cfg = Config(mode=ControllerMode.PACER)
     D = z_true.size
-    dev = build_devices(cfg, np.random.default_rng(0))
     # Reuse the controller machinery but drive our own D-sized signals: trim/pad to D.
     ctrl = PacerController(_DevStub(D), cfg)
     v_ln = cfg.v_ln
