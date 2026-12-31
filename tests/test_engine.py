@@ -385,6 +385,28 @@ def test_monte_carlo_stats_and_determinism() -> None:
         assert s.mean_peak_pu > 0.0
 
 
+def test_config_is_immutable_and_with_mode_is_pure() -> None:
+    """Config is a frozen scenario: with_mode returns a copy with only the mode changed
+    and leaves the original untouched (so the three modes compare on identical scenarios),
+    in-place mutation is refused, and validate() flags an impossible scenario."""
+    import dataclasses
+
+    base = Config(homes=120, seed=3)
+    orig_mode = base.mode
+    paced = base.with_mode(ControllerMode.PACER)
+    assert paced.mode == ControllerMode.PACER
+    assert base.mode == orig_mode                                  # original untouched
+    assert paced.homes == base.homes and paced.seed == base.seed   # everything else identical
+    try:
+        base.homes = 999  # type: ignore[misc]
+        frozen = False
+    except dataclasses.FrozenInstanceError:
+        frozen = True
+    assert frozen
+    assert Config(homes=0).validate()            # an impossible scenario -> non-empty problems
+    assert not Config(homes=120).validate()      # a sane scenario is clean
+
+
 def test_fuse_gg_fit_and_tcc() -> None:
     """The surrogate fits the IEC gG envelope (least squares) within a factor of
     ~2 across the sustained-overload region and tightly at the 2x operating point;
@@ -504,6 +526,7 @@ def _run_standalone() -> int:
         test_solve_mv_matches_scalar_and_handles_elements,
         test_clopper_pearson_interval_properties,
         test_monte_carlo_stats_and_determinism,
+        test_config_is_immutable_and_with_mode_is_pure,
         test_fuse_gg_fit_and_tcc,
         test_inrush_bites_lockstep_not_staggered,
         test_per_phase_thermal_and_safety_flags,
