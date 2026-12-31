@@ -51,9 +51,9 @@ def step_integrated_time_s(ratio: float, p, In: float = 100.0, dt_min: float = 0
     to confirm the minute-stepped integrator matches the closed form."""
     fuse = FuseBank(In, params=p)
     fuse.reset(np.zeros(3))  # cold start
-    I = np.full(3, ratio * In)
+    i_amps = np.full(3, ratio * In)
     for k in range(int(6 * 3600 / (dt_min * 60)) + 1):  # cap at 6 h
-        fuse.step(I, minute=k, dt_min=dt_min)
+        fuse.step(i_amps, minute=k, dt_min=dt_min)
         if fuse.any_blown():
             return (k + 1) * dt_min * 60.0
     return float("inf")
