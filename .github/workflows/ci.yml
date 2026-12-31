@@ -38,3 +38,22 @@ jobs:
 
       - name: Run engine + golden regression tests
         run: python -m pytest tests -q
+
+  lint:
+    # Fast correctness-lint gate (ruff, config in pyproject.toml). Kept separate from the
+    # pinned-numpy test job so it stays quick and never perturbs the golden toolchain --
+    # ruff needs no numpy, so a plain Ubuntu runner is fine.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install ruff
+        run: python -m pip install --upgrade pip "ruff>=0.17"
+
+      - name: Lint (ruff check, config in pyproject.toml)
+        run: ruff check .
