@@ -23,7 +23,6 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from dataclasses import replace
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -150,8 +149,8 @@ def main() -> None:
           f"(per-trial {a_worst.mean():.3f} +/- {a_worst.std():.3f})  -> {band(a_worst.mean(), *A_BAND)}")
     print(f"  aggregate   : normal {norm_agg:.3f}  peak {pk_agg:.3f}  a={pk_agg/norm_agg-1:.3f}  "
           f"(per-trial {a_agg.mean():.3f} +/- {a_agg.std():.3f})  -> {band(a_agg.mean(), *A_BAND)}")
-    print(f"\ndecay (measured single-tau 9-12 min; survey '~half hour to normal')")
-    print(f"  model decay is bimodal (not single-exponential); double-exp fit gives two constants:")
+    print("\ndecay (measured single-tau 9-12 min; survey '~half hour to normal')")
+    print("  model decay is bimodal (not single-exponential); double-exp fit gives two constants:")
     print(f"  worst-phase : tau_fast={fit_w['tau1']:.1f}  tau_slow={fit_w['tau2']:.1f} min  rms={fit_w['rms']:.4f}  "
           f"| half-recovery {rec_w['t_half_min']} min  95% by {rec_w['t_rec95_min']} min  tau_eff~{rec_w['tau_eff_from_half_min']:.1f}")
     print(f"  aggregate   : tau_fast={fit_a['tau1']:.1f}  tau_slow={fit_a['tau2']:.1f} min  rms={fit_a['rms']:.4f}  "
