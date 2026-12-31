@@ -195,6 +195,38 @@ switch a load *on*; any fault falls back to pass-through.
 
 ---
 
+## Validation
+
+Each physics claim is checked by a standalone script in `scripts/` against an
+*independent* reference, with the result committed under `validation/` and surfaced in
+the app's **Credibility** page. The full write-up — method, exact deviations and honest
+caveats — is [`validation/REPORT.md`](validation/REPORT.md).
+
+| #  | Script | Claim checked | Independent reference |
+|----|--------|---------------|-----------------------|
+| V1 | `validate_statistics.py` | blow-out-rate confidence intervals are exact | Clopper–Pearson / binomial |
+| V2 | `validate_surge.py` | restart-surge overshoot & decay | measured CLPU survey |
+| V3 | `validate_fuse.py` | gG pre-arcing curve | IEC 60269-1 gG gates |
+| V4 | `validate_thermal.py` | hot-spot step response | IEC 60076-7 worked example |
+| V5 | `validate_realhome.py` | per-home kW calibration | SPDCL published load data |
+| V6 | `validate_sensitivity.py` | which inputs move the result | Sobol indices (SALib) |
+| V7 | `validate_accessibility.py` | theme colour contrast | WCAG 2.1 AA |
+| V8 | `validate_estimator.py` | Rule 4 self-impedance estimator | sensor-noise recovery |
+| V9 | `validate_loadflow.py` | four-wire LV solver | pandapower **and** OpenDSS |
+| V10 | `validate_ieee_feeder.py` | LV solver on a standard feeder | IEEE European LV Test Feeder |
+| V11 | `validate_branched.py` | radial-tree importer + solver | OpenDSS + full IEEE feeder |
+| V12 | `validate_mv.py` | MV solver (regulators, transformers, caps) | OpenDSS + pandapower |
+
+The solver checks (V9–V12) need the dev-only `opendssdirect` / `pandapower`, which are
+**not** in `requirements.txt`: pandapower pins NumPy < 2.5 and would disturb the golden
+baseline, so install them in a separate environment (see `requirements-dev.txt`). The
+LV/MV solvers they exercise are additive validation capabilities — they are *not* wired
+into the calibrated Monte-Carlo loop, so none of this moves the headline numbers.
+
+```bash
+python -m scripts.validate_mv       # writes validation/v12_mv.json
+```
+
 ## Honest limitations
 
 - It is a **simulation**, not hardware-validated: no field data, and no bench test of a
