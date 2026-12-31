@@ -406,11 +406,73 @@ invariant.
 
 **Honest scope.** Radial tree, four-wire **wye** loads, ideal head source. No in-line
 voltage regulators, transformers, shunt capacitors or delta loads — so it solves a
-branched **LV** feeder like this one, **not** the MV IEEE 13/34/123 (those elements
-remain a further extension). And `solve_tree` is a validated *capability*: the engine's
-Monte-Carlo simulation still runs on its single calibrated radial route (so the deck
-figures and the byte-identical golden are untouched); the branched solver is not wired
-into that loop.
+branched **LV** feeder like this one; those MV primary elements are a **separate solver
+(V12 below)**. And `solve_tree` is a validated *capability*: the engine's Monte-Carlo
+simulation still runs on its single calibrated radial route (so the deck figures and the
+byte-identical golden are untouched); the branched solver is not wired into that loop.
+
+---
+
+## V12 — MV solver: regulators, transformers & mutual lines  → done (< 1.8 mV vs OpenDSS)
+
+The MV primary extension. `engine/mv_feeder.py` adds **`solve_mv`**, a self-contained
+unbalanced three-phase backward/forward sweep built on Kersting's generalised matrices
+(every series element — line, regulator, transformer — is one branch with three 3×3
+matrices: `V[k] = A[k]·V[parent] − B[k]·I[k]`, `I[parent] += D[k]·I[k]`, with
+`A=D=diag(ratio)`, `B` the series impedance referred to the child). It models what the LV
+solvers structurally cannot:
+
+- full **3×3 mutually-coupled line matrices** (not just the sequence `z_s`/`z_n` form);
+- tap-changing **voltage regulators** (per-phase ratio);
+- in-line **transformers** at a different voltage level (Yg-Yg, e.g. a 4.16/0.48 kV
+  step-down — the IEEE-13 XFM-1 connection);
+- **delta** (line-to-line) loads and **shunt capacitors**.
+
+**Validated against two independent solvers.** Each element is built in isolation in both
+`solve_mv` and **OpenDSS** and compared node-for-node; then all of them are assembled into
+one branched MV feeder (a regulator boosting a mid-feeder bus, a lateral stepping down to
+LV through a transformer) and checked end-to-end. A symmetric sub-case is also cross-checked
+against **pandapower** `runpp_3ph`. (OpenDSS is the primary reference because it natively
+carries full 3×3 matrices, regulators and transformers; pandapower corroborates the
+symmetric wye part in a different, sequence, frame — the same two tools as V9–V11.)
+
+| Check | Reference | Max deviation |
+|---|---|---|
+| 3×3 mutual-coupled line | OpenDSS | 0.6 mV |
+| Per-phase tap regulator | OpenDSS | 0.9 mV |
+| Yg-Yg transformer (4.16/0.48 kV) | OpenDSS | 0.06 mV |
+| Delta (line-to-line) load | OpenDSS | 0.24 mV |
+| Shunt capacitor | OpenDSS | 0.54 mV |
+| **Full branched MV feeder (all of the above)** | **OpenDSS** | **1.8 mV** |
+| Symmetric sub-case | pandapower | 1.17 mV |
+
+A pure-numpy self-check needing no external solver also pins the core: the no-load element
+ratios are **exact**, and a diagonal (decoupled) line reduces to three independent scalar
+fixed-point solves to **1.1 × 10⁻¹¹ V**. That self-check is the basis of a CI unit test
+(`test_solve_mv_matches_scalar_and_handles_elements`), so the sweep, the guards and the
+element ratios are covered even where OpenDSS/pandapower are absent (CI installs neither).
+36 engine tests pass with the module present; the golden run is byte-identical.
+
+An adversarial multi-agent review (numerics / edge-cases / API lenses, each independently
+verified) then hardened the solver — none of the fixes changed a validated result, because
+each is a misuse path the tested feeders never reach: the node-order guard now also rejects
+a *negative* parent (it previously passed the `< k` check and silently negative-indexed — the
+same latent gap was fixed in `solve_tree`); `i_src` now counts a load attached to the source
+bus; the collapsed-node division guard scales to the voltage base (so it holds in per-unit,
+not just volts); and the builder's load setters validate their node index. Two further
+findings were correctly *refuted* (a flat-9 impedance array is a well-defined row-major 3×3;
+`v_min` is documented-accurate — its docstring now warns it is absolute, not per-unit).
+
+**Honest scope.** This is a *general* MV solver validated against two independent industry
+tools — it is **not** the literal IEEE 13/34/123 *published* cases (their multi-file models
+are not bundled in OpenDSSDirect.py or pandapower, so reproducing those specific published
+node voltages would mean sourcing and trusting external feeder files, a data task rather
+than a solver one). Grounded-wye (line-to-ground) reference; constant-power loads and
+constant-admittance shunts; Yg-Yg in-line transformers (a phase-shifting delta connection
+is out of scope). Like `solve_tree`, `solve_mv` is a validated **capability**, deliberately
+**not** wired into the calibrated PACER Monte-Carlo loop — the sim still runs on its single
+LV radial route, and `solve_feeder` plus the golden run stay byte-identical. Reproduce:
+`scripts/validate_mv.py` (needs dev-only OpenDSSDirect.py + pandapower).
 
 ---
 
@@ -451,22 +513,26 @@ sequence-frame + OpenDSS explicit-4-wire, < 14 mV); **V10 the same cross-check o
 real IEEE European LV Test Feeder's cable data** (< 5 mV vs pandapower); **V11 a
 branched-tree solver + importer** (`engine/feeder_import.py`) solving the FULL 906-node
 IEEE European LV tree (< 0.01 mV vs pandapower; reduces to `solve_feeder` on a chain to
-8.5e-14 V).
+8.5e-14 V); **V12 an MV solver** (`engine/mv_feeder.py`) with full 3×3 mutual lines,
+tap regulators, in-line transformers, delta loads and shunt caps, validated element-by-
+element against OpenDSS (< 1.8 mV on a full branched MV feeder) and pandapower.
 Already in place before this round: **tested engine + CI**
 (`.github/workflows/ci.yml`, pytest on every push — green) and **per-node radial
 load-flow** (four-wire Kersting sweep, `engine/loadflow.py` — not single-bus).
 
 **Deferred — needs data, hardware, or a larger build (not faked):**
 
-- **MV feeder elements — regulators, transformers, shunt caps, delta loads (extends
-  V11).** The feeder *importer* and **branched/laterals topology** are now done (V11):
-  `solve_tree` + `build_tree_from_pandapower` import and solve the full 906-node IEEE
-  European LV tree to < 0.01 mV vs pandapower. What remains for the **MV** IEEE
-  13/34/123 is the extra element models those feeders carry — in-line voltage
-  regulators, in-line transformers, shunt capacitors and delta-connected loads — plus
-  full 3×3 mutually-coupled line matrices (beyond the sequence z_s/z_n form). Those are
-  new device models, a larger build, not wording. The branched LV solver is a validated
-  capability and is deliberately **not** wired into the calibrated Monte-Carlo loop.
+- **The literal IEEE 13/34/123 *published* cases (data-sourcing, not a solver gap).**
+  The MV element models themselves are now done (V12): `solve_mv` carries full 3×3
+  mutual lines, tap regulators, in-line transformers, delta loads and shunt caps, and
+  matches OpenDSS to < 1.8 mV on a full branched MV feeder and pandapower on the
+  symmetric sub-case. What is *not* done is reproducing the specific **published node
+  voltages** of the canonical IEEE 13/34/123 feeders — their multi-file models are not
+  bundled in OpenDSSDirect.py or pandapower, so that would mean fetching and trusting
+  external feeder files (a data task), and running those fetched `.dss` models in
+  OpenDSS. Left deferred deliberately rather than sourcing untrusted feeder data. Both
+  `solve_tree` and `solve_mv` are validated capabilities, deliberately **not** wired
+  into the calibrated Monte-Carlo loop.
 - **Second CLPU regime — India summer-AC dataset (DOAJ).** The engine is already
   AC-driven (42 °C restart), so this is a confirmation against that specific
   dataset; needs the data fetched/parsed.
