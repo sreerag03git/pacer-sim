@@ -351,6 +351,66 @@ solvers on **genuine IEEE LV cable impedances**, not just synthetic ones. Surfac
 in-app as the V10 per-phase profile (reuses the V9 chart; both solvers' markers land
 on the engine lines). Honest limit: the radial backbone, not the full 907-bus branched
 tree — the engine is radial by design (the user scoped V10 to the radial path).
+V11 below closes that limit with a branched-tree solver.
+
+---
+
+## V11 — Branched feeder importer + tree solver on the FULL IEEE feeder  → done (< 0.01 mV vs pandapower)
+
+The last deferred load-flow item. V9/V10 validated the sweep on a single radial
+*route*; V11 adds the **branched topology** and an **importer**. `engine/feeder_import.py`
+(a NEW module — `solve_feeder` and the golden Monte-Carlo path are untouched) adds:
+
+- **`solve_tree`** — the four-wire backward/forward sweep generalised from one chain to
+  an arbitrary radial **tree** (a trunk with laterals). Backward: each segment's branch
+  current = its node's load + the sum of its children's branch currents; forward: phase
+  and neutral potentials propagate root→leaf; iterated to tolerance. Same physics and
+  conventions as `solve_feeder`.
+- **`build_tree_from_pandapower`** — imports a real feeder: BFS from the transformer LV
+  bus builds the parent pointers, each line's sequence impedances map to z_s = Z1,
+  z_n = (Z0−Z1)/3, and `asymmetric_load` rows become per-phase node loads.
+
+Two correctness checks, both run every time by `scripts/validate_branched.py`:
+
+1. **Reduces to the trusted core.** On a random radial chain, `solve_tree` matches
+   `solve_feeder` to **8.5 × 10⁻¹⁴ V** (machine precision) — with and without a head
+   source impedance. The branched code shares the validated sweep, it is not a separate
+   re-derivation.
+2. **Full branched feeder.** It imports and solves the **whole IEEE European LV Test
+   Feeder** — all **906 LV nodes**, every lateral, 55 real per-phase loads — and
+   reproduces pandapower's native full-tree 3-phase solve of the identical standalone
+   network:
+
+| scenario (full 906-node tree) | V_min | neutral current | iters | dev vs pandapower | dev vs OpenDSS |
+|---|---|---|---|---|---|
+| real load snapshot | 226.75 V | 127 A | 8 | **0.006 mV** | 4.4 mV |
+| post-outage surge (×3) | 194.19 V | 420 A | 14 | **0.008 mV** | 17.9 mV |
+
+Agreement at **every load is < 0.01 mV vs pandapower** — far tighter than the V9/V10
+*path* benchmark (~5 mV), because on the full tree both solvers use the identical exact
+sequence mapping, so the only residual is iteration tolerance. OpenDSS corroborates to
+< 18 mV (its explicit 4-wire matrix needs a 10⁻⁵ Ω neutral floor on the 54 service
+cables whose Z0 = Z1, which would otherwise make its primitive singular — pandapower and
+`solve_tree` handle Z0 = Z1 natively). The ×3 surge (194 V, 420 A neutral, well
+converged in 14 iterations) is the deepest *stable* scale; beyond ~×5 the constant-power
+feeder voltage-collapses in all three solvers (physical, not a solver fault).
+
+An adversarial multi-agent code review of the new module hardened the *importer*
+(filter out-of-service lines/loads; detect parallel lines and loops the plain-graph check
+missed; refuse — rather than silently drop — demand modelled outside `asymmetric_load`;
+guard the solver's node-order precondition and the empty tree). None touched the validated
+IEEE result (that feeder is fully in-service, radial and connected). `solve_tree ≡
+solve_feeder` on a chain is now pinned by a CI unit test
+(`test_solve_tree_matches_feeder_and_handles_branches`), alongside a branch split/merge
+invariant.
+
+**Honest scope.** Radial tree, four-wire **wye** loads, ideal head source. No in-line
+voltage regulators, transformers, shunt capacitors or delta loads — so it solves a
+branched **LV** feeder like this one, **not** the MV IEEE 13/34/123 (those elements
+remain a further extension). And `solve_tree` is a validated *capability*: the engine's
+Monte-Carlo simulation still runs on its single calibrated radial route (so the deck
+figures and the byte-identical golden are untouched); the branched solver is not wired
+into that loop.
 
 ---
 
@@ -388,20 +448,25 @@ fuse curve (2–10×) surfaced in-app; Beacon HMAC made a tested reference
 contrast audit + fix; **V8 estimator-under-sensor-noise** (ACS712 / ZMPT101B);
 **V9 load-flow kernel benchmarked vs two independent solvers** (pandapower
 sequence-frame + OpenDSS explicit-4-wire, < 14 mV); **V10 the same cross-check on the
-real IEEE European LV Test Feeder's cable data** (< 5 mV vs pandapower).
+real IEEE European LV Test Feeder's cable data** (< 5 mV vs pandapower); **V11 a
+branched-tree solver + importer** (`engine/feeder_import.py`) solving the FULL 906-node
+IEEE European LV tree (< 0.01 mV vs pandapower; reduces to `solve_feeder` on a chain to
+8.5e-14 V).
 Already in place before this round: **tested engine + CI**
 (`.github/workflows/ci.yml`, pytest on every push — green) and **per-node radial
 load-flow** (four-wire Kersting sweep, `engine/loadflow.py` — not single-bus).
 
 **Deferred — needs data, hardware, or a larger build (not faked):**
 
-- **General feeder importer + branched topology (extends V9/V10).** The sweep
-  *kernel* is now benchmarked against two independent solvers on **both** a synthetic
-  feeder (V9, < 14 mV) **and the real IEEE European LV Test Feeder's cable data**
-  (V10, < 5 mV vs pandapower). What remains is a general feeder *importer* so a
-  feeder's full connectivity runs directly, and a **branched/laterals topology** so
-  the complete 907-bus tree (and the MV IEEE 13/34/123 with their regulators and
-  transformers) can be solved rather than a radial path. Larger builds, not wording.
+- **MV feeder elements — regulators, transformers, shunt caps, delta loads (extends
+  V11).** The feeder *importer* and **branched/laterals topology** are now done (V11):
+  `solve_tree` + `build_tree_from_pandapower` import and solve the full 906-node IEEE
+  European LV tree to < 0.01 mV vs pandapower. What remains for the **MV** IEEE
+  13/34/123 is the extra element models those feeders carry — in-line voltage
+  regulators, in-line transformers, shunt capacitors and delta-connected loads — plus
+  full 3×3 mutually-coupled line matrices (beyond the sequence z_s/z_n form). Those are
+  new device models, a larger build, not wording. The branched LV solver is a validated
+  capability and is deliberately **not** wired into the calibrated Monte-Carlo loop.
 - **Second CLPU regime — India summer-AC dataset (DOAJ).** The engine is already
   AC-driven (42 °C restart), so this is a confirmation against that specific
   dataset; needs the data fetched/parsed.
