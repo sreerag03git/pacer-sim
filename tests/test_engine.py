@@ -549,6 +549,31 @@ def test_build_devices_appliance_mix() -> None:
     assert kinds & {int(t.value) for t in THERMAL_KINDS}                    # AC present
 
 
+def test_fusebank_trips_on_sustained_overload_not_at_rating() -> None:
+    """The bare fuse element dynamics: rated current warms it (0 < heat < 100%) but never
+    melts; a sustained 3x overload latches 'blown' within the predicted horizon and records
+    the minute; time-to-melt is infinite at a safe current and finite above melting."""
+    from engine.fuse import FuseBank, fit_gg_params
+
+    fb = FuseBank(100.0, params=fit_gg_params())
+    fb.reset(np.zeros(3))                                   # cold start
+    for k in range(600):
+        fb.step(np.full(3, 100.0), minute=k, dt_min=1.0)   # sustained rated current
+    assert not fb.blown.any()
+    assert 0.0 < float(fb.heat_percent()[0]) < 100.0
+    assert np.isinf(fb.time_to_melt_min(np.full(3, 100.0))[0])       # safe -> never
+    assert np.isfinite(fb.time_to_melt_min(np.full(3, 250.0))[0])    # above melting -> finite
+
+    hot = FuseBank(100.0, params=fit_gg_params())
+    hot.reset(np.zeros(3))
+    over = np.full(3, 300.0)                                # 3x rated
+    ttm = float(hot.time_to_melt_min(over)[0])
+    assert np.isfinite(ttm)
+    for k in range(int(ttm) + 5):
+        hot.step(over, minute=k, dt_min=1.0)
+    assert hot.blown.all() and (hot.blow_minute >= 0).all()
+
+
 def test_fuse_gg_fit_and_tcc() -> None:
     """The surrogate fits the IEC gG envelope (least squares) within a factor of
     ~2 across the sustained-overload region and tightly at the 2x operating point;
@@ -678,6 +703,7 @@ def _run_standalone() -> int:
         test_run_sweep_is_well_formed,
         test_config_key_identifies_scenario,
         test_build_devices_appliance_mix,
+        test_fusebank_trips_on_sustained_overload_not_at_rating,
         test_fuse_gg_fit_and_tcc,
         test_inrush_bites_lockstep_not_staggered,
         test_per_phase_thermal_and_safety_flags,
