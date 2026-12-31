@@ -367,6 +367,24 @@ def test_clopper_pearson_interval_properties() -> None:
     assert np.isnan(clopper_pearson(0, 0).proportion)   # zero trials -> undefined
 
 
+def test_monte_carlo_stats_and_determinism() -> None:
+    """A Monte-Carlo comparison is deterministic by seed, PACER never blows the fuse
+    more than Baseline, and every aggregate stays self-consistent (rate in [0,1], the
+    exact CI brackets it, n_runs honoured)."""
+    cfg = Config(homes=80, seed=5, mc_runs=12)
+    a = run_monte_carlo(cfg)
+    b = run_monte_carlo(cfg)
+    base, pacer = a.stats[ControllerMode.BASELINE], a.stats[ControllerMode.PACER]
+    assert base.blowout_runs == b.stats[ControllerMode.BASELINE].blowout_runs   # deterministic
+    assert pacer.blowout_runs <= base.blowout_runs                              # PACER never worse
+    for s in a.stats.values():
+        assert s.n_runs == cfg.mc_runs
+        rate = s.blowout_runs / s.n_runs
+        assert 0.0 <= rate <= 1.0
+        assert s.blowout_ci.low <= rate <= s.blowout_ci.high
+        assert s.mean_peak_pu > 0.0
+
+
 def test_fuse_gg_fit_and_tcc() -> None:
     """The surrogate fits the IEC gG envelope (least squares) within a factor of
     ~2 across the sustained-overload region and tightly at the 2x operating point;
@@ -485,6 +503,7 @@ def _run_standalone() -> int:
         test_solve_tree_matches_feeder_and_handles_branches,
         test_solve_mv_matches_scalar_and_handles_elements,
         test_clopper_pearson_interval_properties,
+        test_monte_carlo_stats_and_determinism,
         test_fuse_gg_fit_and_tcc,
         test_inrush_bites_lockstep_not_staggered,
         test_per_phase_thermal_and_safety_flags,
