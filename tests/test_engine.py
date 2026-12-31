@@ -448,6 +448,26 @@ def test_solve_mv_delta_load_and_capacitor() -> None:
     assert np.all(loaded(cap=True) > loaded(cap=False))           # the cap lifts the voltage
 
 
+def test_solve_mv_zip_voltage_dependent_loads() -> None:
+    """Optional ZIP wye-load exponents: the default (both 0) is byte-identical to an
+    explicit zero-exp call, and a constant-impedance load (exp=2) draws less at a sagged
+    bus, holding its voltage higher than the constant-power load."""
+    from engine.mv_feeder import MVFeederBuilder, solve_mv
+
+    vln = 2401.777
+    tanphi = float(np.tan(np.arccos(0.9)))
+    b = MVFeederBuilder(vln)
+    n = b.line(0, np.diag([0.3 + 0.6j] * 3))
+    b.wye(n, np.full(3, 800e3) * (1 + 1j * tanphi))
+    f = b.build()
+
+    const_p = solve_mv(f)
+    assert np.array_equal(const_p.v_node, solve_mv(f, np_exp=0.0, nq_exp=0.0).v_node)  # default == zero-exp
+    const_z = solve_mv(f, np_exp=2.0, nq_exp=2.0)
+    assert const_z.converged
+    assert np.all(np.abs(const_z.v_node[n]) > np.abs(const_p.v_node[n]))              # constant-Z sags less
+
+
 def test_fuse_gg_fit_and_tcc() -> None:
     """The surrogate fits the IEC gG envelope (least squares) within a factor of
     ~2 across the sustained-overload region and tightly at the 2x operating point;
@@ -570,6 +590,7 @@ def _run_standalone() -> int:
         test_config_is_immutable_and_with_mode_is_pure,
         test_build_devices_deterministic_and_well_formed,
         test_solve_mv_delta_load_and_capacitor,
+        test_solve_mv_zip_voltage_dependent_loads,
         test_fuse_gg_fit_and_tcc,
         test_inrush_bites_lockstep_not_staggered,
         test_per_phase_thermal_and_safety_flags,
