@@ -154,11 +154,11 @@ def phasor_svg(phase_mag, theme_unused=None, title="Three-phase + neutral") -> s
     cx, cy, scale = 150.0, 150.0, 95.0
     mags = [max(float(m), 1e-6) for m in phase_mag]
     norm = max(mags)
-    acc, mut, txt, dng = "var(--accent)", "var(--muted)", "var(--text)", "var(--danger)"
+    mut, txt, dng = "var(--muted)", "var(--text)", "var(--danger)"
     cols = ["var(--cat1)", "var(--cat2)", "var(--cat3)"]
     labs = "ABC"
     angles = [90.0, -30.0, 210.0]  # A up, then -120, +120
-    b = [f'<svg viewBox="0 0 300 300" xmlns="http://www.w3.org/2000/svg" width="100%">']
+    b = ['<svg viewBox="0 0 300 300" xmlns="http://www.w3.org/2000/svg" width="100%">']
     b.append(f'<circle cx="{cx}" cy="{cy}" r="{scale}" style="fill:none;stroke:var(--border);stroke-width:1"/>')
     nx = ny = 0.0
     for m, ang, col, lab in zip(mags, angles, cols, labs):
