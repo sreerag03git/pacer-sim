@@ -1,0 +1,20 @@
+# Tooling configuration for PACER-Sim. This file configures the linter only; the
+# project is run as scripts/modules, not installed as a package.
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+# Correctness-oriented lints (pyflakes, real pycodestyle errors, bugbear). Stylistic
+# and compact-script choices are left to the author -- see the explicit ignores.
+select = ["F", "E4", "E7", "E9", "W6", "B"]
+ignore = [
+    "E402",  # import below sys.path.insert -- required for standalone script runs
+    "E701",  # compound statement on one line -- deliberate in compact scripts
+    "E702",  # semicolon-separated statements -- deliberate in compact validation scripts
+    "E722",  # bare except -- a few validation scripts intentionally swallow optional-dep errors
+    "E731",  # lambda assignment -- an intentional local
+    "B007",  # loop variable consumed after the loop (solver iteration counters, e.g. `it`)
+    "B905",  # zip() without strict= -- operands equal-length by construction
+]
