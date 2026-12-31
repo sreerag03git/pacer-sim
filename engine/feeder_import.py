@@ -96,9 +96,10 @@ def solve_tree(
     if N == 0:
         return TreeSolution(np.zeros((0, 3), complex), np.zeros(0, complex),
                             np.zeros(3, complex), 0j, 0, True)
-    if not (parent[0] == -1 and (N == 1 or np.all(parent[1:] < np.arange(1, N)))):
+    order_ok = N == 1 or (np.all(parent[1:] >= 0) and np.all(parent[1:] < np.arange(1, N)))
+    if not (parent[0] == -1 and order_ok):
         raise ValueError("TreeFeeder nodes must be in forward order: node 0 the head, "
-                         "parent index < child index (use build_tree_from_pandapower)")
+                         "0 <= parent index < child index (use build_tree_from_pandapower)")
     max_iter = max(int(max_iter), 1)
 
     z_s = np.asarray(tree.z_s, dtype=complex)

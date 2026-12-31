@@ -1,0 +1,132 @@
+{
+  "feeder": {
+    "v_ln": 2401.7771198288433,
+    "v_ll": 4160.0,
+    "lv_v_ln": 277.1281292110204,
+    "description": "Branched MV feeder: 3x3 mutual lines, a per-phase tap regulator, a Yg-Yg 4.16/0.48 kV in-line transformer, unbalanced wye + delta loads and a shunt capacitor."
+  },
+  "self_check": {
+    "noload_ratio_dev_v": 0.0,
+    "diagonal_scalar_dev_v": 1.1377775084108003e-11
+  },
+  "elements": [
+    {
+      "name": "mutual_line",
+      "dev_v": 0.0006018278972601169,
+      "reference": "OpenDSS"
+    },
+    {
+      "name": "regulator",
+      "dev_v": 0.0009165377539785676,
+      "reference": "OpenDSS"
+    },
+    {
+      "name": "transformer",
+      "dev_v": 5.57848531675074e-05,
+      "reference": "OpenDSS"
+    },
+    {
+      "name": "delta_load",
+      "dev_v": 0.00023817967309079928,
+      "reference": "OpenDSS"
+    },
+    {
+      "name": "shunt_cap",
+      "dev_v": 0.0005412153610503415,
+      "reference": "OpenDSS"
+    }
+  ],
+  "full_feeder": {
+    "buses": [
+      {
+        "id": "a",
+        "level": "MV",
+        "v_eng_pu": [
+          0.9415266112462422,
+          0.9559804741796628,
+          0.9705578994149751
+        ],
+        "v_dss_pu": [
+          0.9415259962880952,
+          0.9559798922255758,
+          0.9705573658847407
+        ],
+        "dev_mv": 1.4770451605765318
+      },
+      {
+        "id": "rg",
+        "level": "MV",
+        "v_eng_pu": [
+          0.9886029418085541,
+          0.9798799860341543,
+          0.9705578994149751
+        ],
+        "v_dss_pu": [
+          0.9886022300415681,
+          0.9798793116459226,
+          0.9705573111772616
+        ],
+        "dev_mv": 1.724772480010533
+      },
+      {
+        "id": "b",
+        "level": "MV",
+        "v_eng_pu": [
+          0.9543816208328145,
+          0.9428020608750026,
+          0.947548899749976
+        ],
+        "v_dss_pu": [
+          0.954380881515418,
+          0.9428013588424287,
+          0.9475482973741804
+        ],
+        "dev_mv": 1.7980757456705028
+      },
+      {
+        "id": "c",
+        "level": "MV",
+        "v_eng_pu": [
+          0.9335710957635951,
+          0.9517166902756393,
+          0.9659966645462914
+        ],
+        "v_dss_pu": [
+          0.9335704421775587,
+          0.951716073354318,
+          0.9659960914338042
+        ],
+        "dev_mv": 1.5697910792359175
+      },
+      {
+        "id": "d",
+        "level": "LV",
+        "v_eng_pu": [
+          0.9259163044115355,
+          0.9454797131529615,
+          0.9604755567594299
+        ],
+        "v_dss_pu": [
+          0.9259156172336813,
+          0.9454790635515427,
+          0.9604749513957789
+        ],
+        "dev_mv": 0.19044703801957416
+      }
+    ],
+    "worst_dev_opendss_v": 0.0017980757456705027,
+    "converged": true,
+    "iters": 9
+  },
+  "pandapower_check": {
+    "worst_dev_v": 0.0011695838370542333,
+    "converged": true,
+    "note": "symmetric-line wye sub-case, sequence frame"
+  },
+  "references": [
+    "R.C. Dugan, OpenDSS (EPRI) -- unbalanced three-phase distribution solver",
+    "pandapower runpp_3ph (sequence-frame three-phase Newton)",
+    "W.H. Kersting, Distribution System Modeling and Analysis (generalised matrices)"
+  ],
+  "scope": "Radial tree; grounded-wye (line-to-ground) reference; constant-power loads and constant-admittance shunts; Yg-Yg in-line transformers (phase-shifting delta connections out of scope). Validated against OpenDSS (all elements) and pandapower (symmetric sub-case). solve_mv is a validation capability -- it is NOT wired into the calibrated PACER Monte-Carlo loop, which stays on the radial LV route; solve_feeder and the golden run are byte-identical."
+}

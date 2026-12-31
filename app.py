@@ -2090,6 +2090,33 @@ def _validation_branched_chart(v11, theme):
     return fig
 
 
+def _validation_mv_chart(v12, theme):
+    """Full branched MV feeder in per-unit: the engine's MV solver (filled, by phase)
+    vs OpenDSS (open circles) at every bus. Per-unit so MV and the transformer's LV side
+    sit on one axis; the regulator bus rides above 1.0, the loaded buses droop, and the
+    two solvers coincide everywhere."""
+    cols = phase_colors(theme)
+    sem = semantic(theme)
+    buses = v12["full_feeder"]["buses"]
+    names = {0: "A", 1: "B", 2: "C"}
+    palette = list(cols)[:3]
+    x = list(range(len(buses)))
+    labels = [f"{b['id']}<br>({b['level']})" for b in buses]
+    fig = themed_figure(theme, height=360)
+    for q in range(3):
+        fig.add_trace(go.Scatter(x=x, y=[b["v_eng_pu"][q] for b in buses], mode="markers",
+                                 name=f"engine phase {names[q]}", marker=dict(color=palette[q], size=10)))
+    ox = [i for i in x for _ in range(3)]
+    oy = [b["v_dss_pu"][q] for b in buses for q in range(3)]
+    fig.add_trace(go.Scatter(x=ox, y=oy, mode="markers", name="OpenDSS",
+                             marker=dict(color=sem["muted"], size=12, symbol="circle-open", line=dict(width=1.3))))
+    fig.update_layout(title="Full branched MV feeder -- engine solver vs OpenDSS at every bus (per-unit)",
+                      xaxis=dict(title="bus (source -> laterals; rg = regulator boost, d = LV side of transformer)",
+                                 tickmode="array", tickvals=x, ticktext=labels),
+                      yaxis_title="voltage (per-unit of nominal)")
+    return fig
+
+
 def _render_validation(theme: str) -> None:
     v1, v2, v3, v4, v5 = (_load_validation(f"v{i}_results.json") for i in (1, 2, 3, 4, 5))
     st.markdown("#### Validation against measured data & standards (V1-V5)")
@@ -2222,8 +2249,32 @@ def _render_validation(theme: str) -> None:
             f"per-phase loads. It reproduces pandapower's native full-tree 3-phase solve to **<{wpp * 1000:.2f} mV** at every "
             f"load across the real snapshot and a deep x3 post-outage surge (down to {surge['v_min_engine']:.0f} V with "
             f"{surge['neutral_current_a']:.0f} A neutral current){od_txt}. Honest scope: a radial tree with four-wire wye "
-            "loads (this LV feeder) -- not the MV IEEE 13/34/123 with their regulators, transformers and delta loads. "
+            "loads (this LV feeder); the MV primary elements -- regulators, transformers, mutual-coupled lines, delta loads "
+            "-- are a separate solver, validated in V12 below. "
             "`solve_feeder` and the engine's golden Monte-Carlo path are byte-identical. Reproduce: scripts/validate_branched.py.")
+
+    v12 = _load_validation("v12_mv.json")
+    if v12 and v12.get("full_feeder"):
+        ff = v12["full_feeder"]
+        sc = v12["self_check"]
+        elems = {e["name"]: e["dev_v"] for e in v12["elements"]}
+        st.markdown("##### MV feeders: regulators, transformers & mutual-coupled lines (V12)")
+        st.plotly_chart(_validation_mv_chart(v12, theme), width='stretch', theme=None, config=_chart_config())
+        worst_el = max(elems.values())
+        wpp = v12["pandapower_check"]["worst_dev_v"]
+        st.caption(
+            f"The MV primary extension. `engine/mv_feeder.py` adds **`solve_mv`** -- a full unbalanced three-phase "
+            f"backward/forward sweep (Kersting generalised matrices) modelling what the LV solvers cannot: full **3x3 "
+            f"mutual-coupled line matrices**, tap-changing **voltage regulators**, in-line **transformers** (here a Yg-Yg "
+            f"4.16/0.48 kV step-down), **delta** (line-to-line) loads and **shunt capacitors**. Each element is checked "
+            f"against **OpenDSS** in isolation (worst **{worst_el * 1000:.1f} mV**), then assembled into the full branched "
+            f"feeder above -- a regulator boosting the `rg` bus, a lateral stepping down to LV at `d` -- which matches "
+            f"OpenDSS to **<{ff['worst_dev_opendss_v'] * 1000:.1f} mV** at every bus and **pandapower** (symmetric sub-case) "
+            f"to **<{wpp * 1000:.1f} mV**. The sweep's no-load ratios are exact and it reduces to independent scalar solves "
+            f"to {sc['diagonal_scalar_dev_v']:.0e} V. Honest scope: a general MV solver validated against two independent "
+            f"tools -- **not** the literal IEEE 13/34/123 published cases (their multi-file models are not bundled locally). "
+            f"Like `solve_tree`, `solve_mv` is a validated capability, deliberately **not** wired into the calibrated PACER "
+            f"Monte-Carlo loop; the golden run stays byte-identical. Reproduce: scripts/validate_mv.py.")
 
     st.markdown(
         '<div class="pacer-card"><b>Honest scope (what these checks do and do not claim)</b><ul>'

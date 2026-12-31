@@ -222,15 +222,19 @@ def test_solve_tree_matches_feeder_and_handles_branches() -> None:
     v_tree = np.array([st.v_ln_abc[k + 1, hp[k]] for k in range(n)])
     assert np.max(np.abs(v_tree - sf.v_home)) < 1e-9
 
-    # (2) nodes out of parent<child order raise rather than silently mis-solving
-    bad = TreeFeeder(np.array([1, -1]), np.array([0.5 + 0.2j, 0j]), np.array([0.3 + 0.1j, 0j]),
-                     np.array([[3000.0, 0, 0], [0, 0, 0]]), np.zeros((2, 3)), 240.0, [0, 1])
-    try:
-        solve_tree(bad)
-        raised = False
-    except ValueError:
-        raised = True
-    assert raised
+    # (2) malformed node order raises rather than silently mis-solving -- both a bad root
+    # and a negative interior parent (which would otherwise negative-index to the last node)
+    bad_a = TreeFeeder(np.array([1, -1]), np.array([0.5 + 0.2j, 0j]), np.array([0.3 + 0.1j, 0j]),
+                       np.array([[3000.0, 0, 0], [0, 0, 0]]), np.zeros((2, 3)), 240.0, [0, 1])
+    bad_b = TreeFeeder(np.array([-1, -1]), np.array([0j, 0.5 + 0.2j]), np.array([0j, 0.3 + 0.1j]),
+                       np.array([[0.0, 0, 0], [3000.0, 0, 0]]), np.zeros((2, 3)), 240.0, [0, 1])
+    for bad in (bad_a, bad_b):
+        try:
+            solve_tree(bad)
+            raised = False
+        except ValueError:
+            raised = True
+        assert raised
 
     # (3) the empty tree is tolerated (matches solve_tree's N==0 early return)
     empty = TreeFeeder(np.array([], int), np.array([], complex), np.array([], complex),
@@ -252,6 +256,99 @@ def test_solve_tree_matches_feeder_and_handles_branches() -> None:
     pab2[3, 0] = 1000.0
     asym = solve_tree(TreeFeeder(parent, z_s, z_n, pab2, np.zeros((4, 3)), 240.0, [0, 1, 2, 3]))
     assert abs(asym.v_ln_abc[2, 0]) < abs(asym.v_ln_abc[3, 0])   # heavier lateral sags more
+
+
+def test_solve_mv_matches_scalar_and_handles_elements() -> None:
+    """The MV solver (engine/mv_feeder) matches independent scalar fixed-points on a
+    decoupled line, reproduces exact no-load regulator/transformer ratios, enforces node
+    order, tolerates the empty feeder, and splits symmetric laterals."""
+    from engine.mv_feeder import MVFeeder, MVFeederBuilder, solve_mv
+
+    v_ln = 2401.777
+    tanphi = float(np.tan(np.arccos(0.9)))
+
+    # (1) no-load element ratios are exact: V_child = ratio * V_parent, no drop
+    b = MVFeederBuilder(v_ln)
+    r = b.regulator(0, [1.05, 0.975, 1.0])
+    b.transformer(r, 0.5, np.zeros((3, 3)))
+    sol = solve_mv(b.build())
+    assert np.max(np.abs(np.abs(sol.v_node[1]) - v_ln * np.array([1.05, 0.975, 1.0]))) < 1e-9
+    assert np.max(np.abs(np.abs(sol.v_node[2]) - 0.5 * np.abs(sol.v_node[1]))) < 1e-9
+
+    # (2) a diagonal (decoupled) line + balanced load == three independent scalar solves
+    zd = np.diag([0.3 + 0.6j] * 3)
+    s = np.full(3, 900e3) * (1 + 1j * tanphi)
+    b = MVFeederBuilder(v_ln)
+    n = b.line(0, zd)
+    b.wye(n, s)
+    sol = solve_mv(b.build(), max_iter=200, tol=1e-13)
+    a = np.exp(1j * np.deg2rad(120.0))
+    vsrc = v_ln * np.array([1, a ** 2, a])
+    scalar = []
+    for ph in range(3):
+        v = vsrc[ph]
+        for _ in range(300):
+            v = vsrc[ph] - zd[ph, ph] * np.conj(s[ph] / v)
+        scalar.append(v)
+    assert np.max(np.abs(sol.v_node[1] - np.array(scalar))) < 1e-7
+
+    # (3) malformed topology raises rather than silently negative-indexing: both a bad
+    # root (parent[0]!=-1) and a negative *interior* parent must be rejected
+    def _mkfeeder(parent):
+        m = parent.size
+        return MVFeeder(parent=parent, A=np.array([np.eye(3)] * m, complex),
+                        B=np.zeros((m, 3, 3), complex), D=np.array([np.eye(3)] * m, complex),
+                        s_wye=np.zeros((m, 3), complex), s_delta=np.zeros((m, 3), complex),
+                        y_shunt=np.zeros((m, 3), complex), v_ln=v_ln, bus_id=[str(i) for i in range(m)])
+    for bad_parent in (np.array([1, -1]), np.array([-1, -1]), np.array([-1, 0, -1])):
+        try:
+            solve_mv(_mkfeeder(bad_parent))
+            raised = False
+        except ValueError:
+            raised = True
+        assert raised, f"solve_mv accepted malformed parent {bad_parent.tolist()}"
+    # the builder rejects an out-of-range load node (no silent negative-index misroute)
+    bld = MVFeederBuilder(v_ln)
+    bld.line(0, zd)
+    try:
+        bld.wye(-1, s)
+        bad_node = False
+    except ValueError:
+        bad_node = True
+    assert bad_node
+
+    # a load at the clamped source node is counted in i_src (not silently dropped)
+    bld = MVFeederBuilder(v_ln)
+    bld.wye(0, s)
+    isrc = solve_mv(bld.build()).i_src
+    assert np.max(np.abs(isrc - np.conj(s / vsrc))) < 1e-6
+
+    # (4) the empty feeder is tolerated
+    empty = MVFeeder(parent=np.array([], int), A=np.zeros((0, 3, 3), complex),
+                     B=np.zeros((0, 3, 3), complex), D=np.zeros((0, 3, 3), complex),
+                     s_wye=np.zeros((0, 3), complex), s_delta=np.zeros((0, 3), complex),
+                     y_shunt=np.zeros((0, 3), complex), v_ln=v_ln, bus_id=[])
+    es = solve_mv(empty)
+    assert es.converged and np.isnan(es.v_min())
+
+    # (5) a branch splits: identical laterals match; the heavier one sags more
+    z = np.diag([0.5 + 1.0j] * 3)
+    zj = np.diag([0.1 + 0.2j] * 3)
+    b = MVFeederBuilder(v_ln)
+    j = b.line(0, zj)
+    l1, l2 = b.line(j, z), b.line(j, z)
+    b.wye(l1, np.full(3, 500e3) * (1 + 1j * tanphi))
+    b.wye(l2, np.full(3, 500e3) * (1 + 1j * tanphi))
+    sol = solve_mv(b.build())
+    assert sol.converged
+    assert np.max(np.abs(sol.v_node[l1] - sol.v_node[l2])) < 1e-9     # symmetric -> equal
+    b = MVFeederBuilder(v_ln)
+    j = b.line(0, zj)
+    l1, l2 = b.line(j, z), b.line(j, z)
+    b.wye(l1, np.full(3, 900e3) * (1 + 1j * tanphi))
+    b.wye(l2, np.full(3, 300e3) * (1 + 1j * tanphi))
+    sol = solve_mv(b.build())
+    assert abs(sol.v_node[l1, 0]) < abs(sol.v_node[l2, 0])            # heavier sags more
 
 
 def test_fuse_gg_fit_and_tcc() -> None:
@@ -370,6 +467,7 @@ def _run_standalone() -> int:
         test_loadflow_neutral_rises_with_imbalance,
         test_reactance_path_outputs_and_determinism,
         test_solve_tree_matches_feeder_and_handles_branches,
+        test_solve_mv_matches_scalar_and_handles_elements,
         test_fuse_gg_fit_and_tcc,
         test_inrush_bites_lockstep_not_staggered,
         test_per_phase_thermal_and_safety_flags,
