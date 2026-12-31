@@ -54,14 +54,14 @@ def load_spdcl(downloads: Path) -> dict:
             df[c] = pd.to_numeric(df[c], errors="coerce")
         df = df.dropna(subset=["totservices", "units", "load"])
         df = df[df["totservices"] > 0]
-        u, l, s = df["units"].sum(), df["load"].sum(), df["totservices"].sum()
-        tot_u += u; tot_l += l; tot_s += s
+        u, ld, s = df["units"].sum(), df["load"].sum(), df["totservices"].sum()
+        tot_u += u; tot_l += ld; tot_s += s
         e_home = (df["units"] / df["totservices"]).to_numpy()   # kWh/mo per home, per area
         l_home = (df["load"] / df["totservices"]).to_numpy()    # sanctioned kW per home, per area
         all_e.append(e_home)
         all_l.append(l_home)
         months.append({"month": name, "areas": int(len(df)), "services": int(s),
-                       "kwh_per_home": float(u / s), "kw_per_home": float(l / s)})
+                       "kwh_per_home": float(u / s), "kw_per_home": float(ld / s)})
     e_area = np.concatenate(all_e)
     l_area = np.concatenate(all_l)
     return {
