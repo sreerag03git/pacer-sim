@@ -644,6 +644,20 @@ def test_clopper_pearson_widens_with_confidence() -> None:
     assert clopper_pearson(5, 100, 0.95).confidence == 0.95
 
 
+def test_solve_tree_zip_voltage_dependent_loads() -> None:
+    """The radial-tree LV solver's optional ZIP wye-load exponents: the default (0) is
+    byte-identical to an explicit zero-exp call, and a constant-impedance load (exp=2) draws
+    less at a sagged node, holding its voltage above the constant-power case."""
+    from engine.feeder_import import TreeFeeder, solve_tree
+
+    f = TreeFeeder(np.array([-1, 0]), np.array([0j, 0.5 + 0.2j]), np.array([0j, 0.3 + 0.1j]),
+                   np.array([[0.0, 0, 0], [4000.0, 4000, 4000]]), np.zeros((2, 3)), 240.0, [0, 1])
+    const_p = solve_tree(f)
+    assert np.array_equal(const_p.v_ln_abc, solve_tree(f, np_exp=0.0, nq_exp=0.0).v_ln_abc)
+    const_z = solve_tree(f, np_exp=2.0, nq_exp=2.0)
+    assert const_z.converged and const_z.v_min() > const_p.v_min()
+
+
 def test_fuse_gg_fit_and_tcc() -> None:
     """The surrogate fits the IEC gG envelope (least squares) within a factor of
     ~2 across the sustained-overload region and tightly at the 2x operating point;
@@ -778,6 +792,7 @@ def _run_standalone() -> int:
         test_feeder_per_home_upstream_impedance_spreads_with_distance,
         test_appliance_params_are_physical,
         test_clopper_pearson_widens_with_confidence,
+        test_solve_tree_zip_voltage_dependent_loads,
         test_fuse_gg_fit_and_tcc,
         test_inrush_bites_lockstep_not_staggered,
         test_per_phase_thermal_and_safety_flags,
