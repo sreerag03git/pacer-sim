@@ -1,5 +1,30 @@
 # Changelog
 
+## Solver validation (V9-V12) + repo quality pass
+
+Extends the validation program to the load-flow kernels and hardens the repo, with
+**no change to the engine's Monte-Carlo core** -- the golden regression stays
+byte-identical and no headline number moves.
+
+- **Independent solver validation.** The four-wire LV kernel is checked against both
+  pandapower and OpenDSS (< 14 mV), on the IEEE European LV Test Feeder (< 5 mV), via a
+  branched radial-tree importer on the full feeder (< 0.01 mV), and a new unbalanced
+  three-phase **MV solver** (regulators, in-line transformers, mutual-coupled lines,
+  shunt caps) against OpenDSS and pandapower (< 1.8 mV). Results committed under
+  `validation/` with the method and caveats in `validation/REPORT.md`.
+- **MV ZIP loads (additive).** `solve_mv` gained optional voltage-dependent wye-load
+  exponents (`np_exp`/`nq_exp`: constant power / current / impedance), matching
+  `solve_tree`. The default is byte-identical to the constant-power solver. These LV/MV
+  solvers are validation capabilities and are **not** wired into the calibrated
+  Monte-Carlo loop.
+- **Quality pass.** Added a ruff config (`pyproject.toml`) and a parallel CI lint job,
+  fixed the real lint findings it surfaced (dead code, unused imports, stray f-strings,
+  ambiguous names) without touching behaviour, added engine unit tests (Clopper-Pearson
+  CIs, Monte-Carlo self-consistency, Config immutability, device population, MV
+  elements), and split the dev-only validation/lint dependencies into
+  `requirements-dev.txt` (kept out of `requirements.txt` so pandapower never pins down
+  NumPy below the golden-locked version).
+
 ## Inrush + IEC gG fuse on by default
 
 The demo default now runs the full fuse physics -- motor locked-rotor inrush and the
