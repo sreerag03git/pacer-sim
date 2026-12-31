@@ -7,12 +7,14 @@ executes them as subprocesses so one crash cannot abort the rest, and classifies
 missing optional dependency (pandapower / opendssdirect / SALib) as SKIP, not FAIL --
 so a run without the dev environment is still meaningful.
 
-    python -m scripts.validate_all            # run all
+    python -m scripts.validate_all            # run all (human summary)
     python -m scripts.validate_all --list     # just list discovered validators
+    python -m scripts.validate_all --json     # machine-readable result array on stdout
     python -m scripts.validate_all v9 v12 mv  # run a subset (name-fragment match)
 
 Exit code is non-zero iff any validator genuinely FAILED.
 """
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -56,12 +58,20 @@ def main(argv: list[str]) -> int:
         print("no validators matched", file=sys.stderr)
         return 2
 
+    json_mode = "--json" in argv
     results = []
     for n in names:
-        print(f"  running {n} ...", flush=True)
+        if not json_mode:
+            print(f"  running {n} ...", flush=True)
         status, detail = run_one(n)
         results.append((n, status, detail))
-        print(f"    {status}: {detail}")
+        if not json_mode:
+            print(f"    {status}: {detail}")
+
+    nfail = sum(s == "FAIL" for _, s, _ in results)
+    if json_mode:
+        print(json.dumps([{"validator": n, "status": s, "detail": d} for n, s, d in results]))
+        return 1 if nfail else 0
 
     width = max(len(n) for n in names)
     print("\n=== validation summary ===")
@@ -69,7 +79,6 @@ def main(argv: list[str]) -> int:
         print(f"  {status:4}  {n:<{width}}  {detail}")
     npass = sum(s == "PASS" for _, s, _ in results)
     nskip = sum(s == "SKIP" for _, s, _ in results)
-    nfail = sum(s == "FAIL" for _, s, _ in results)
     print(f"\n{npass} passed, {nskip} skipped, {nfail} failed")
     return 1 if nfail else 0
 
