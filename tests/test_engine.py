@@ -658,6 +658,15 @@ def test_solve_tree_zip_voltage_dependent_loads() -> None:
     assert const_z.converged and const_z.v_min() > const_p.v_min()
 
 
+def test_build_devices_vulnerable_flag_propagates_from_home() -> None:
+    """Each device inherits its home's heat-vulnerable flag exactly (is_vulnerable ==
+    home_vulnerable[home]), over a non-degenerate split -- so Rule 7's vulnerable-home
+    priority reaches every device of a registered home and no device of any other."""
+    d = build_devices(Config(homes=500, seed=3, vulnerable_fraction=0.1), np.random.default_rng(0))
+    assert np.array_equal(d.is_vulnerable, d.home_vulnerable[d.home])
+    assert d.home_vulnerable.any() and not d.home_vulnerable.all()
+
+
 def test_fuse_gg_fit_and_tcc() -> None:
     """The surrogate fits the IEC gG envelope (least squares) within a factor of
     ~2 across the sustained-overload region and tightly at the 2x operating point;
@@ -793,6 +802,7 @@ def _run_standalone() -> int:
         test_appliance_params_are_physical,
         test_clopper_pearson_widens_with_confidence,
         test_solve_tree_zip_voltage_dependent_loads,
+        test_build_devices_vulnerable_flag_propagates_from_home,
         test_fuse_gg_fit_and_tcc,
         test_inrush_bites_lockstep_not_staggered,
         test_per_phase_thermal_and_safety_flags,
