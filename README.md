@@ -231,6 +231,8 @@ engine/            pure, UI-free, tested physics + controller
   devices.py       device population builder (struct-of-arrays)
   grid.py          LV feeder model: resistive baseline + four-wire route
   loadflow.py      four-wire unbalanced backward-forward (Kersting) solver
+  feeder_import.py radial-tree LV importer + solver (pandapower/CSV) — validation only
+  mv_feeder.py     unbalanced 3-phase MV load flow (regulators, transformers, caps) — validation only
   thermal.py       IEC 60076-7 (+ IEEE C57.91) transformer + room models
   fuse.py          first-order I²t fuse, gG calibration, motor inrush
   pacer_core.py    the seven-rule controller
@@ -241,6 +243,8 @@ engine/            pure, UI-free, tested physics + controller
   precompute.py    committed instant-open headline
   cli.py           command-line headline comparison
 app.py             Streamlit UI (UI only; drives and reads the engine)
+scripts/           standalone validation scripts (validate_*.py) — see Validation below
+validation/        committed validation results (v*.json/.html) + REPORT.md
 theme/             theme + visuals
   palette.py       the flat, bordered palette: indigo accent (light + dark)
   css.py           injected CSS: tokens + Streamlit restyle
