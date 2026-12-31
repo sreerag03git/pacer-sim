@@ -272,7 +272,7 @@ def beacon_hardware() -> str:
 # -------------------------------------------------------------------------------
 def roadmap_timeline() -> str:
     b = _defs()
-    b += f'<line x1="40" y1="60" x2="920" y2="60" style="stroke:var(--border);stroke-width:2"/>'
+    b += '<line x1="40" y1="60" x2="920" y2="60" style="stroke:var(--border);stroke-width:2"/>'
     phases = [
         (40, "Prototype", "Oct-Nov 2026", "Firmware vs the simulation,\nBeacon thermal model, dashboard", "var(--accent)"),
         (265, "Approvals", "Dec 2026-Apr 2027", "BIS + WPC (3-5 mo, Rs 3.5-10 L);\nDISCOM letter of intent", "var(--caution)"),
