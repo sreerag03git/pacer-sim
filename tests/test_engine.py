@@ -633,6 +633,17 @@ def test_appliance_params_are_physical() -> None:
         assert 0.0 <= p.backoff_floor <= 1.0
 
 
+def test_clopper_pearson_widens_with_confidence() -> None:
+    """A higher confidence level gives a strictly wider exact interval (90% < 95% < 99%) and
+    the stored confidence is echoed back -- so a reported '95% CI' really is the 95% interval."""
+    def width(c):
+        return c.high - c.low
+
+    assert width(clopper_pearson(5, 100, 0.90)) < width(clopper_pearson(5, 100, 0.95))
+    assert width(clopper_pearson(5, 100, 0.95)) < width(clopper_pearson(5, 100, 0.99))
+    assert clopper_pearson(5, 100, 0.95).confidence == 0.95
+
+
 def test_fuse_gg_fit_and_tcc() -> None:
     """The surrogate fits the IEC gG envelope (least squares) within a factor of
     ~2 across the sustained-overload region and tightly at the 2x operating point;
@@ -766,6 +777,7 @@ def _run_standalone() -> int:
         test_beacon_guidance_bounded_and_rate_limited,
         test_feeder_per_home_upstream_impedance_spreads_with_distance,
         test_appliance_params_are_physical,
+        test_clopper_pearson_widens_with_confidence,
         test_fuse_gg_fit_and_tcc,
         test_inrush_bites_lockstep_not_staggered,
         test_per_phase_thermal_and_safety_flags,
