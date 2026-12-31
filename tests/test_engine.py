@@ -407,6 +407,18 @@ def test_config_is_immutable_and_with_mode_is_pure() -> None:
     assert not Config(homes=120).validate()      # a sane scenario is clean
 
 
+def test_build_devices_deterministic_and_well_formed() -> None:
+    """build_devices is a pure function of (config, rng): the same seed gives an identical
+    population; every home sits on a valid phase; the vulnerable share tracks the config."""
+    cfg = Config(homes=2000, seed=9, vulnerable_fraction=0.08)
+    d1 = build_devices(cfg, np.random.default_rng(0))
+    d2 = build_devices(cfg, np.random.default_rng(0))
+    assert np.array_equal(d1.home_phase, d2.home_phase)            # deterministic by rng
+    assert d1.n_devices > 0
+    assert d1.home_phase.min() >= 0 and d1.home_phase.max() < cfg.phases
+    assert abs(d1.home_vulnerable.mean() - cfg.vulnerable_fraction) < 0.03  # ~ configured share
+
+
 def test_fuse_gg_fit_and_tcc() -> None:
     """The surrogate fits the IEC gG envelope (least squares) within a factor of
     ~2 across the sustained-overload region and tightly at the 2x operating point;
@@ -527,6 +539,7 @@ def _run_standalone() -> int:
         test_clopper_pearson_interval_properties,
         test_monte_carlo_stats_and_determinism,
         test_config_is_immutable_and_with_mode_is_pure,
+        test_build_devices_deterministic_and_well_formed,
         test_fuse_gg_fit_and_tcc,
         test_inrush_bites_lockstep_not_staggered,
         test_per_phase_thermal_and_safety_flags,
