@@ -1036,7 +1036,7 @@ def _blowbar(mc, theme, height=300):
     fig = themed_figure(theme, height=height)
     fig.add_trace(go.Bar(x=labels, y=rates, marker_color=[mcl[mv] for mv in _MODE_ORDER], width=0.5,
                          error_y=dict(type="data", symmetric=False, array=[h - r for h, r in zip(hi, rates)],
-                                      arrayminus=[r - l for l, r in zip(lo, rates)], color=sem["muted"], thickness=1)))
+                                      arrayminus=[r - low for low, r in zip(lo, rates)], color=sem["muted"], thickness=1)))
     fig.update_layout(title="Fuse blow-out rate (95% CI)", yaxis_title="% of runs", showlegend=False)
     return fig
 
@@ -1892,8 +1892,8 @@ def _tornado_chart(theme):
     specs = [("Homes saved / restoration", (150.0, hours, rest), (200.0, hours, rest)),
              ("Hours per restoration", (homes, 2.0, rest), (homes, 4.5, rest)),
              ("Restorations per summer", (homes, hours, 25.0), (homes, hours, 55.0))]
-    rows = sorted(((n, min(l[0] * l[1] * l[2], h[0] * h[1] * h[2]), max(l[0] * l[1] * l[2], h[0] * h[1] * h[2]))
-                   for n, l, h in specs), key=lambda r: r[2] - r[1])
+    rows = sorted(((n, min(low[0] * low[1] * low[2], h[0] * h[1] * h[2]), max(low[0] * low[1] * low[2], h[0] * h[1] * h[2]))
+                   for n, low, h in specs), key=lambda r: r[2] - r[1])
     fig = themed_figure(theme, height=280)
     for n, lo, hi in rows:
         fig.add_trace(go.Bar(y=[n], x=[hi - lo], base=[lo], orientation="h",
@@ -2431,8 +2431,7 @@ def _page_walkthrough() -> None:
                     "gently, holding the plateau **below the fuse** -- no central controller, no new wires.")
     elif step == 3:
         st.markdown("## 4 &middot; The result")
-        b, p_, be = (mc.stats[ControllerMode.BASELINE], mc.stats[ControllerMode.PACER],
-                     mc.stats[ControllerMode.PACER_BEACON])
+        b, p_ = mc.stats[ControllerMode.BASELINE], mc.stats[ControllerMode.PACER]
         _stat_tiles([
             (f"{b.blowout_runs / b.n_runs * 100:.0f}% → {p_.blowout_runs / p_.n_runs * 100:.0f}%",
              "fuse blow-outs, baseline → PACER", "ok"),
