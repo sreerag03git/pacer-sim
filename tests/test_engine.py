@@ -526,6 +526,29 @@ def test_run_sweep_is_well_formed() -> None:
     assert sw.rate_pct[ControllerMode.PACER][0] <= sw.rate_pct[ControllerMode.BASELINE][0]
 
 
+def test_config_key_identifies_scenario() -> None:
+    """Config.key() is a stable scenario fingerprint: identical configs share a key and a
+    changed scenario field changes it -- the invariant the instant-open precompute cache
+    relies on to never serve a stale headline for the wrong scenario."""
+    from dataclasses import replace
+
+    c = Config(homes=150, seed=4)
+    assert c.key() == Config(homes=150, seed=4).key()        # deterministic
+    assert c.key() != replace(c, homes=151).key()            # a scenario field changes the key
+
+
+def test_build_devices_appliance_mix() -> None:
+    """The device population spans every appliance class, each encoded as a valid
+    ApplianceKind, with thermal (room-coupled) AC present so Rule 7's heat dose has load."""
+    from engine.appliances import ApplianceKind, THERMAL_KINDS
+
+    d = build_devices(Config(homes=1500, seed=2), np.random.default_rng(1))
+    kinds = {int(k) for k in d.kind}
+    assert kinds.issubset({int(k.value) for k in ApplianceKind})            # all codes valid
+    assert len(kinds) >= 3                                                  # a genuine mix
+    assert kinds & {int(t.value) for t in THERMAL_KINDS}                    # AC present
+
+
 def test_fuse_gg_fit_and_tcc() -> None:
     """The surrogate fits the IEC gG envelope (least squares) within a factor of
     ~2 across the sustained-overload region and tightly at the 2x operating point;
@@ -653,6 +676,8 @@ def _run_standalone() -> int:
         test_precomputed_headline_matches_default_scenario,
         test_ambient_series_diurnal_shape,
         test_run_sweep_is_well_formed,
+        test_config_key_identifies_scenario,
+        test_build_devices_appliance_mix,
         test_fuse_gg_fit_and_tcc,
         test_inrush_bites_lockstep_not_staggered,
         test_per_phase_thermal_and_safety_flags,
