@@ -1,0 +1,21 @@
+# PACER-Sim development / validation dependencies.
+#
+# These are NOT runtime dependencies and are deliberately kept out of
+# requirements.txt. In particular pandapower pins NumPy < 2.5, which would
+# downgrade the NumPy the golden-regression baseline is byte-locked against, so
+# it must never be installed in the same environment as the app/tests.
+#
+# Install in a SEPARATE virtual environment, only to run the solver validation
+# scripts (scripts/validate_*.py, checks V9-V12) and the linter:
+#
+#     python -m venv .venv-dev && . .venv-dev/bin/activate   # (Windows: .venv-dev\Scripts\activate)
+#     pip install -r requirements-dev.txt
+#
+# Independent load-flow references for the LV/MV solver checks.
+pandapower>=3.5
+OpenDSSDirect.py>=0.9
+networkx>=3.0
+# Global-sensitivity (Sobol) indices for V6.
+SALib>=1.5
+# Linter used for the repo quality gate (see pyproject.toml).
+ruff>=0.17
